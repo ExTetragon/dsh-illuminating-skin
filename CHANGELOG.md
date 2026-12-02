@@ -2,6 +2,24 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.5.8] - 2026-12-02
+
+适配 `ds-bot@0.4.5` 左栏标题占位、顶栏工具栏（收件箱与未读角标）及分组列表悬停竖线，并加固热重载 DOM 残留清理。
+
+### 变更
+
+- **`ds-bot@0.4.5` 顶栏工具按钮适配**：
+  - 顶栏工具组调整为语义键 `搜索 → 收件箱 → 新建`（与 `ds-bot@0.4.5` `.bt-side-top` 顺序一致，自动忽略旧缓存中失效的「新建分组」文件夹图标，并内置三个按钮的回退 SVG）。
+  - `sourceTool()` 改按 `.bt-ib-trigger`（折叠态 rail 自动回退 `.bt-leftcol-foot-rail`）与多语言标签匹配（排除 `.bt-update` / `.bt-side-collapse`），并在旧版 `ds-bot <= 0.3.x` 无 `.bt-ib-trigger` 时自动回退到「新建分组」。
+  - `syncTools()` 同步收件箱的 `aria-current="page"` 激活态高亮、`data-has`、未读角标 `.is-bot-tool__badge` 与动态 `aria-label` / `title`，同时扩展 `mountBrandMenu()` 观察属性过滤（`aria-current` / `data-has` / `aria-label`）。
+
+### 修复
+
+- **`ds-bot@0.4.5` 左栏主 Bot 头像上移与顶栏重叠**：`ds-bot@0.4.5` 在 Windows 标题栏下将 `.bt-leftcol` 顶部内边距归零并改由 `.bt-side-top` 占位，而本皮肤 B1 模式隐藏 `.bt-side-top`；现为 `html[data-is-brand="bot"] body[data-is-mode="bot"] .bt-leftcol[data-left="open"]` 显式补回 `padding-top: var(--bt-top-clearance, var(--dsh-windows-titlebar-height, 40px))`（不影响 `rail` / `drawer` 模式，兼容 `ds-bot <= 0.3.x`）。
+- **`ds-bot@0.4.5` 左栏分组展开悬停竖线重叠头像**：隐藏 `.bt-sec .bt-sec-body-in::before`，移除压在 Bot / 群聊头像左缘的 `1.5px` 竖向引导线。
+- **`ds-bot@0.4.5` rail 模式下点击顶栏搜索无响应**：`activateTool()` 由判定 `.bt-leftcol` 改为判定 `.bt-leftcol[data-left="open"]`，确保 rail 折叠态也能正常临时展开并触发源按钮。
+- **热重载残留节点重叠防护**：`apply(ctx)` 挂载前先移除残留的 `[data-dsh-plugin="illuminating-skin"]` 节点，防止 DSH 热重载未清理旧实例时出现新旧 `.is-brand` / `.is-bot-tools` 重叠。
+
 ## [0.5.7] - 2026-11-21
 
 精简顶栏「更多对话视图（`···`）」溢出菜单、修复无插件 / 空白新会话时右上角按钮重叠，并补充市场展示截图。
