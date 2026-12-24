@@ -59,7 +59,11 @@
     "win32"
   ],
   "scripts": {
-    "check": "node --check lib/client.js && node --check lib/index.js"
+    "build": "node scripts/build.mjs",
+    "sync": "node scripts/sync-local.mjs",
+    "check": "node scripts/build.mjs --check && node --check lib/client.js && node --check lib/index.js && node scripts/check-css.mjs && node scripts/check-package.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node scripts/browser-regression.mjs"
   },
   "dsh": {
     "manifestVersion": 1,

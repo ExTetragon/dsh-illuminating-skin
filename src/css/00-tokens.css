@@ -1,0 +1,29 @@
+/* Typography T1, root motion/card tokens, corner-shape, yielded guard, transparent root */
+
+@font-face{font-family:"Google Sans Flex";src:url({{FONT_GSFLEX}}) format("woff2");font-weight:100 1000;font-stretch:92% 100%;font-style:oblique 0deg 10deg;font-display:swap;unicode-range:{{FONT_LATIN}}}
+@font-face{font-family:"Google Sans Code";src:url({{FONT_GSCODE}}) format("woff2");font-weight:300 800;font-style:normal;font-display:swap;unicode-range:{{FONT_LATIN}}}
+@font-face{font-family:"Google Sans Code";src:url({{FONT_GSCODE_ITALIC}}) format("woff2");font-weight:300 800;font-style:italic;font-display:swap;unicode-range:{{FONT_LATIN}}}
+{{G}} body{--dsh-font-family-text:{{FONT_SANS}}!important;--dsh-font-family-text-default:{{FONT_SANS}}!important;--dsw-font-family:{{FONT_SANS}}!important;--dsh-font-family-code:{{FONT_MONO}}!important;--ds-font-family-code:{{FONT_MONO}}!important;--ref-typeface-weight-regular:350;--ref-typeface-weight-medium:450;--ref-typeface-weight-bold:650;--font-weight-light:250;--font-weight-normal:350;--font-weight-medium:450;--font-weight-semibold:550;--font-weight-bold:650;--font-weight-black:850;--gsf-rond:0;--gsf-slnt:0;--gsf-wdth:92;--gsf-bold-wght:490;--gsf-wght:initial;--gsf-fvs:initial;--gsf-italic:normal;font-family:var(--dsw-font-family);font-weight:350;font-variation-settings:"ROND" 0,"slnt" 0,"wdth" 92;font-variant-ligatures:no-contextual;-webkit-font-smoothing:antialiased}
+{{G}} :is(h1,h2){--gsf-rond:20;--gsf-wdth:100;--gsf-bold-wght:650;font-weight:550;font-variation-settings:var(--gsf-fvs,"ROND" var(--gsf-rond),"slnt" var(--gsf-slnt),"wdth" var(--gsf-wdth))}
+{{G}} :is(h3,h4,h5,h6){--gsf-rond:20;--gsf-wdth:94;--gsf-bold-wght:650;font-weight:550;font-variation-settings:var(--gsf-fvs,"ROND" var(--gsf-rond),"slnt" var(--gsf-slnt),"wdth" var(--gsf-wdth))}
+{{G}} :is(b,strong),{{G}} :is(b,strong) {{CODE_SEL}}{font-weight:max(600,var(--gsf-bold-wght))}
+{{G}} :is(b,strong){--gsf-wght:,"wght" var(--gsf-bold-wght);font-variation-settings:var(--gsf-fvs,"ROND" var(--gsf-rond),"slnt" var(--gsf-slnt),"wdth" var(--gsf-wdth) var(--gsf-wght,))}
+{{G}} :is(i,em,.italic){{ICON_NOT}},{{G}} :is(i,em,.italic){{ICON_NOT}} {{CODE_SEL}}:not(.codicon,.google-symbols){--gsf-slnt:-10;font-style:var(--gsf-italic,normal);font-variation-settings:var(--gsf-fvs,"ROND" var(--gsf-rond),"slnt" var(--gsf-slnt),"wdth" var(--gsf-wdth) var(--gsf-wght,))}
+{{G}} {{CODE_SEL}}{font-family:{{FONT_MONO}};--font-weight-light:300;--font-weight-normal:400;--font-weight-medium:500;--font-weight-semibold:600;--font-weight-bold:700;--font-weight-black:900;--gsf-bold-wght:600;--gsf-fvs:normal;--gsf-italic:italic;font-weight:400;font-variation-settings:normal}
+{{G}} :is(h1,h2) :where(code,kbd,samp):not(.font-sans){font-weight:600}
+{{G}} :is(h3,h4,th) :where(code,kbd,samp):not(.font-sans){font-weight:500}
+{{G}} :is([class*="codicon"],.google-symbols,[class*="anthropicons"],svg){font-variation-settings:normal}
+:where({{G}}) :where(button,input,select,textarea,optgroup,option){font-variation-settings:inherit;font-variant-ligatures:inherit;-webkit-font-smoothing:inherit;font-weight:350}
+:root{--is-glow-rgb:72, 100, 193}
+:root{--is-dur-instant:80ms;--is-dur-feedback:120ms;--is-dur-surface:150ms;--is-dur-move:200ms;--is-ease-out:cubic-bezier(.2,.8,.2,1);--is-ease-spring:cubic-bezier(.34,1.56,.64,1);--is-blur-tip:16px;--is-blur-overlay:24px;--is-blur-modal:28px}
+@media (prefers-reduced-motion:reduce){:root{--is-dur-instant:0ms;--is-dur-feedback:0ms;--is-dur-surface:0ms;--is-dur-move:0ms}}
+{{G}} [data-menu-material]{isolation:auto!important}
+{{G}} :is(.is-glow__swatch,.is-glow__dot,.is-glow__switch,.is-glow__knob,.is-glow__theme-value,.is-bot-tool__badge,.is-mic),{{SA}} [data-composer-seat] :not([class*="_hero"]) > [data-composer-card] [class*="_trailing"] > button[class*="_primary"],{{BOTX}} [data-composer-seat] [data-composer-card] :is(.bt-mic,.bt-voice,button[class*="_primary"]){corner-shape:round}
+html[data-is-yielded] :is(.is-glow,.is-glow__tip,.is-brand,.is-brand-menu,.is-bot-tools,.is-mic,.is-mic-note){display:none!important}
+:root{--is-card-radius:16px;--is-card-gap:8px;--is-card-lane:4px;--is-card-fill:color-mix(in srgb, rgb(var(--is-glow-rgb, 72, 100, 193)) var(--is-card-tint, 8%), rgb(20, 23, 30))}
+body{--is-card-surface:var(--dsw-alias-bg-base);--is-card-ring:inset 0 0 0 .5px rgba(255,255,255,.10)}
+body:not([data-ds-dark-theme]){--is-card-fill:color-mix(in srgb, rgb(var(--is-glow-rgb, 72, 100, 193)) var(--is-card-tint, 8%), rgb(240, 242, 246));--is-card-ring:inset 0 0 0 .5px rgba(0,0,0,.08)}
+{{CARD_GLASS}}body{--is-card-surface:var(--is-card-fill);--is-card-ring:inset 0 0 0 .5px rgba(255,255,255,.16)}
+{{CARD_GLASS}}body:not([data-ds-dark-theme]){--is-card-ring:inset 0 0 0 .5px rgba(0,0,0,.10)}
+{{G}} body{background:transparent!important}
+{{G}} #root,{{G}} [id="root"]{background:none!important}

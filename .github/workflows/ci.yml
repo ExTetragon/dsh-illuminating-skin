@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Static checks & build freshness
+        run: npm run check
+      - name: Unit tests
+        run: npm test
+      - name: Verify npm pack whitelist (no dev/test/src leakage)
+        run: |
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const out = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json"], { encoding: "utf8" }));
+            const files = out[0].files.map((f) => f.path);
+            console.log("Packed files:", files);
+            const forbidden = files.filter((f) => /^(?:src|scripts|test|\.github)\/|HANDOFF\.md$/.test(f));
+            if (forbidden.length > 0) {
+              console.error("Forbidden dev files in pack:", forbidden);
+              process.exit(1);
+            }
+          '
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chromium for offline layout tests
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          npx --no-install playwright install --with-deps chromium
+      - name: Verify the bundled client in Chromium
+        run: npm run test:browser
