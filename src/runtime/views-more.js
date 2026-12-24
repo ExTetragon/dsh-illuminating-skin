@@ -1,5 +1,5 @@
 // Header "more views" toggle visibility: hides "..." when every view fits on the strip.
-import { VIEWS_MORE_EMPTY_ATTR } from './constants.js'
+import { DISABLED_ATTR, VIEWS_MORE_EMPTY_ATTR } from './constants.js'
 
 export function mountViewsMore(ctx, bus) {
   let slots = null
@@ -50,7 +50,9 @@ export function mountViewsMore(ctx, bus) {
     if (disposed) return
     const yielded =
       document.body.getAttribute('data-is-mode') === 'yielded' ||
+      document.body.getAttribute('data-is-mode') === 'disabled' ||
       document.documentElement.hasAttribute('data-is-yielded') ||
+      document.documentElement.hasAttribute(DISABLED_ATTR) ||
       document.documentElement.hasAttribute('data-dsh-skin')
     if (yielded) {
       for (const el of tagged) el.removeAttribute(VIEWS_MORE_EMPTY_ATTR)

@@ -2,12 +2,11 @@
 // Subscribes to dom-bus for card lifecycle + keeps a local observer solely on
 // host [data-slot="conversation.input.activity"] nodes (zero body subtree observer,
 // zero disabled self-trigger loop, zero :has() keystroke hot-path).
-import { PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
+import { DISABLED_ATTR, PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
+import { spriteIconHtml } from './icons.js'
 import { t } from './i18n.js'
 
-const MIC_SVG =
-  '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">' +
-  '<rect x="7" y="2.5" width="6" height="10" rx="3" fill="currentColor" stroke="none"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5"/></svg>'
+const MIC_SVG = spriteIconHtml('mic', { size: 16 })
 const VOICE_SLOT = '[data-slot="conversation.input.activity"]'
 const READY_ATTR = 'data-is-voice-ready'
 
@@ -75,7 +74,11 @@ export function mountComposerMic(bus) {
   function sync() {
     if (disposed) return
     const mode = document.body.getAttribute('data-is-mode')
-    const on = (mode === 'standalone' || mode === 'bot') && !document.documentElement.hasAttribute('data-is-yielded') && !document.documentElement.hasAttribute('data-dsh-skin')
+    const on =
+      (mode === 'standalone' || mode === 'bot') &&
+      !document.documentElement.hasAttribute('data-is-yielded') &&
+      !document.documentElement.hasAttribute(DISABLED_ATTR) &&
+      !document.documentElement.hasAttribute('data-dsh-skin')
     if (!on) {
       syncSlots(new Set())
       clearButtons()

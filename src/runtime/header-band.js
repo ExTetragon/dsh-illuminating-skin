@@ -1,6 +1,6 @@
 // Header band (standalone, Windows): moves session title, header utilities,
 // and view-tab strip into the 40px Windows title band.
-import { BAND_ATTR, BAND_OFF_ATTR } from './constants.js'
+import { BAND_ATTR, BAND_OFF_ATTR, DISABLED_ATTR, SURFACE_ATTR } from './constants.js'
 
 export function captionWidth() {
   const overlay = navigator.windowControlsOverlay
@@ -47,7 +47,9 @@ export function mountHeaderBand(bus) {
     const active =
       document.body.getAttribute('data-is-mode') === 'standalone' &&
       !root.hasAttribute('data-is-yielded') &&
+      !root.hasAttribute(DISABLED_ATTR) &&
       !root.hasAttribute('data-dsh-skin') &&
+      root.getAttribute(SURFACE_ATTR) !== 'web' &&
       root.hasAttribute('data-windows-titlebar') &&
       !root.hasAttribute('data-fullscreen') &&
       !root.hasAttribute(BAND_OFF_ATTR)

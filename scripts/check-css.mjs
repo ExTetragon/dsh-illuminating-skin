@@ -107,6 +107,24 @@ export function runCssChecks() {
     errors.push('Perf gate: legacy mode 1 WITHOUT_CS blur(32px) glass stack resurfaced')
   }
 
+  // Smooth caret native fallback safety gate: caret-color:transparent may ONLY
+  // appear when gated by [data-is-caret-active] or [data-composer-chip-selected].
+  for (const m of css.matchAll(/([^{}]*)\{([^{}]*caret-color\s*:\s*transparent[^{}]*)\}/gi)) {
+    const sel = m[1]
+    if (!sel.includes('[data-is-caret-active]') && !sel.includes('[data-composer-chip-selected]')) {
+      errors.push('Caret safety gate: ungated caret-color:transparent selector: ' + sel.trim())
+    }
+  }
+
+  // Settings page availability gate: .is-settings must exist and remain styled
+  // even when the skin is disabled or yielded so users can always re-enable it.
+  if (!css.includes('.is-settings{')) {
+    errors.push('Settings gate: .is-settings base rule missing from compiled CSS')
+  }
+  if (/body\[data-is-mode="(?:standalone|bot)"\][^{]*\.is-settings\b/.test(css)) {
+    errors.push('Settings gate: .is-settings must not be gated behind active skin mode')
+  }
+
   return { errors, css }
 }
 

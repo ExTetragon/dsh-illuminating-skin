@@ -76,4 +76,15 @@ describe('decideDockLayout (wide -> narrow -> extra-narrow with hysteresis)', ()
     assert.equal(res.shouldCompact, true)
     assert.equal(res.needModelCompact, false)
   })
+
+  it('honors forceCompact (icons statsMode) on wide rows while keeping model expanded until extra-narrow', () => {
+    const wide = decideDockLayout({ ...base, rowAvailable: 700, forceCompact: true })
+    assert.equal(wide.shouldCompact, true)
+    assert.equal(wide.needModelCompact, false)
+    assert.equal(wide.dockW, 86)
+
+    const extraNarrow = decideDockLayout({ ...base, rowAvailable: 350, forceCompact: true })
+    assert.equal(extraNarrow.shouldCompact, true)
+    assert.equal(extraNarrow.needModelCompact, true)
+  })
 })

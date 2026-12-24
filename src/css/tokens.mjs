@@ -7,7 +7,7 @@ export const FONT_LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+0
 export const CODE_SEL = ':is(code,pre,kbd,samp,.font-mono,.code-block,.md-code-block,[class*="_codeBlock"],.monaco-editor,.cm-editor,.cm-scroller,.cm-content,.xterm,.katex):not(.font-sans)'
 export const ICON_NOT = ':not(.codicon,.google-symbols,[class*="codicon"],[class*="anthropicons"],[class*="icon"],svg)'
 
-export const G = 'html:not([data-dsh-skin]):not([data-is-yielded])'
+export const G = 'html:not([data-dsh-skin]):not([data-is-yielded]):not([data-is-disabled])'
 export const MODE = (mode) => 'body[data-is-mode="' + mode + '"]'
 export const LAYOUT_BODY = MODE('standalone')
 export const BOT_MODE = MODE('bot')
@@ -65,7 +65,9 @@ export const CSS_FILES = [
   '20-cards-layout.css',
   '30-standalone.css',
   '40-composer.css',
+  '42-smooth-caret.css',
   '50-controls.css',
+  '52-settings-page.css',
   '60-peers.css',
   '55-ds-bot.css',
 ]

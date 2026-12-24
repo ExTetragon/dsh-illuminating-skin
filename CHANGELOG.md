@@ -2,6 +2,49 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.6.0] - 2026-12-24
+
+三阶段架构、性能与原生体验全面升级：零依赖源码模块化与自动化 CI、流式零重排性能治理、全栏位统一 8px 卡片系统、原生「设置 → Illuminating Skin」分区、双模式平滑输入光标、`uiSession` 按会话 ID 精准投影直读、DSH 原生图标集复用及多表面兼容。
+
+### 新增
+
+- **原生「设置 → Illuminating Skin」分区**（`settings.section` / `settings.section.icon`）：
+  - 提供总开关（一键停用/恢复整套皮肤而无需卸载，关闭或退让时设置页保持可用）、主题切换、6 色预设与自定义发光取色、彩色卡片、标题进入顶栏（低频项收归设置页）、字重映射热启停、平滑输入光标开关与兼容状态徽章、底部统计栏 3 档显示模式与行内二次确认的「恢复默认设置」。
+  - 状态条实时展示版本号、当前渲染模式、检测表面、实际统计来源（`实时投影` / `混合来源` / `DOM 回退` / `原生显示` / `已暂停`）及光标暂停/让位状态；遇其他完整皮肤退让时显示明确原因提示。
+  - 通过响应式偏好存储（`prefs.js`）实现设置页、顶栏 `.is-glow` 快捷菜单与跨窗口 `storage`（含删除/清空/重置）实时同步；存储不可写时在当前窗口无感降级为内存态。
+  - `.is-glow` 快捷菜单精简移除低频「标题进入顶栏」开关，底部新增「更多设置…」入口，兼容 DSH 与 DS-Bot 八种语言（中/英/日/西/法/德/俄/葡）带快捷键提示的账号菜单并直达 `Illuminating Skin` 分区。
+- **平滑输入光标（默认开启可关）**：
+  - 覆盖独立模式与 DS-Bot 双模式的 Lexical `[data-composer-input]`，配色跟随 `--is-glow-rgb`（深色附轻柔光晕），同行 GPU 丝滑移动、纵向换行瞬切，免疫聊天气泡滚动。
+  - 精准对齐 DSH `DraftEditorRuntime` 段落末尾插入点，在选中命令标签（含按住退格触发）、输入法组合态、选区非折叠、禁用编辑、系统开启「减弱动态效果」、窗口失焦或检测到外来 `data-*caret*` 插件时第一时间恢复原生光标；CSS 静态门禁锁定 `caret-color: transparent` 永不无条件生效。
+- **`uiSession` 实时统计投影直读 + 3 档显示模式**：
+  - 通过可选子注入 `ctx.inject(['uiSession'])` 订阅 `sessionStats` 与 `tokenUsage` 投影，按主会话 ID 严格匹配；未标识容器、侧边对话（`[data-sidechat]`）、嵌入会话或投影缺失时自动回退各自输入框的原生统计，切换会话零串台。
+  - 缓存命中率与宿主高精度口径完全一致（部分命中自动保留必要小数位，如 `99.9%` / `99.99%`，仅全部命中显示 `100%`）。
+  - 支持在设置页切换 `精简`（默认）/ `仅图标` / `完整` 三档模式，始终保持模型选择器最右，窗口变窄时按「三项统计图标化 → 模型图标化 → 双行工具栏」三级平滑降级。
+- **DSH 原生图标集复用与多表面兼容**：
+  - 通用 UI 图标统一迁移至 `#dsw-icon-*` sprite（自动跟随 `ui-theme` 图标包与 `currentColor`），仅保留鲸鱼品牌标、DS-Bot 收件箱托盘回退与声波/停止动效为自绘例外，并由 `test/icons.test.mjs` 锁定。
+  - 新增 `surface.js` 首帧检测 Windows / macOS / Linux 桌面端与 Web Profile，消除非 Windows 表面下全屏右栏顶距与 `body > .is-glow` 右侧偏移。
+- **商店清单与国际化规范**：补齐 `dsh.client.immediately: true`、`skin.json`、180×180 PNG 图标、`locale/zh.json` & `locale/en.json`、`engines.dsh` / `compatibility`（`>=0.2.2-rc.1 <0.5.0-0`），内置中英文界面随 `<html lang>` 自动切换。
+
+### 变更与性能优化
+
+- **零依赖模块化重构与自动化 CI**：将单文件拆分为 `src/fonts/`、`src/css/`（10 片）、`src/runtime/`（16 模块）与零依赖构建脚本 `scripts/build.mjs`，构建产物 `lib/client.js` 保持完全自包含、`lib/index.js` 保持空实现；配套静态门禁（`check-css` / `check-package`）、55 项 Node 单元测试、离线 Chromium 浏览器回归与 GitHub Actions CI（`src/`、`scripts/`、`test/`、`.github/` 不打入 14 文件运行包）。
+- **流式零重排与观察器治理**：
+  - 引入共享每帧调度器 `dom-bus.js`，全树 `document.body` 子树观察器由 8 个降至 **1 个**，顶层 `body:has()` 由 18 条降至 **0 条**，精准过滤纯 `[data-chat-flow]` 流式消息增删。
+  - 解耦 `composer-dock.js` 文案格式化与布局测算，流式速度刷新与消息追加期间的皮肤折叠写入与 rAF 同步布局均降至 **0 / 0**。
+  - 专注 **Standalone + DS-Bot** 双模式，检测到 `dsh-claude-style` / `dsh-islands-ui` / 皮肤中心外部皮肤时彻底静默退让并无痕清理全部副作用（移除旧版会污染退让/卸载态的通用 `composer-guard`）。
+- **统一 8px 卡片系统与光学/微交互打磨**：
+  - 抽离统一卡片视觉令牌，将主栏、原生右栏、全屏右栏、DS-Bot 详情抽屉 `.bt-panel`、Better Sidebar 底栏工作台 `[data-dsh-bottom-panel]` 与 DSH 原生 `[data-shell-bottom]` 全部统一为 `16px` 圆角、发丝内描边环与 `8px`（`4px + 4px`）玻璃分隔槽。
+  - 修复 `[data-composer-card]` 的 `isolation: isolate` 模糊截断，补充正圆/胶囊 `corner-shape: round`、语义化模糊分级（`16/24/28px`）、`contain: strict` 隔离、GPU 合成弹入与弹簧开关动效，并完整尊重宿主/DS-Bot/Better Sidebar 原有过渡与 `prefers-reduced-motion` / `prefers-reduced-transparency`。
+
+### 修复
+
+- **底栏与主栏重叠及双底栏共存**：主栏玻璃底衬改为直接响应 `--dsh-sidebar-height` 并按原生 Inspector 实占空间动态调整工作台，彻底消除底栏与主栏融合、开合动画短暂交叠、全屏切换交叠、屏幕键盘弹出挤压与 Inspector 双底栏重叠（全流程最小间距 ≥ `6.68px`，稳定态与拖拽态严格 `8px`）。
+- **顶栏外观菜单遮挡与矮窗截断**：将 `.is-glow__menu` 提升挂载至 `document.body`（`position: fixed; z-index: 1102`），不再被 DS-Bot 托管设置页遮挡；矮窗口下支持菜单内部滚动。
+- **发送等待期间停止按钮无法点击**：双 `_primary` 按钮并存时将发送进度转为外围进度环且不拦截指针事件，保留停止按钮完整可点击区域（独立与 DS-Bot 双模式通过）。
+- **语音代理禁用 60Hz 空转与无效状态**：修复禁用态自触发死循环（60 帧回调 60 → **0**），请求/转写/反馈态隐藏代理按钮以保留宿主原生操作。
+- **长模型名截断与极窄输入框交叠**：依据实际触发器字体、盒模型与最大宽度测算，窄窗切长模型后拉宽可完整展开；极窄宽度（260–300px）自动切换双行工具栏，拉宽自动恢复单行。
+- **隐藏旧会话右栏跨会话误判与生命周期泄漏**：主卡片改读所属 `AppFrame` 原生属性，隔离隐藏后台会话的右栏状态；修复 `brand-menu` `window.blur` 监听泄漏、`pill.title` 卸载未还原、`weight-map` 同规则数/原位 CSSOM 修改缓存失效及停用冷启动残留 `data-is-band-off` 问题。
+
 ## [0.5.9] - 2026-12-24
 
 独立模式输入框底部恢复会话统计与 token 用量两个原生按钮，重构右侧排列顺序并支持窄宽优先收起文字。

@@ -3,12 +3,18 @@ import { describe, it } from 'node:test'
 import {
   BAND_OFF_KEY,
   CARD_GLASS_KEY,
+  DEFAULT_PREFS,
+  ENABLED_KEY,
   GLOW_KEY,
   GLOW_PRESETS,
+  SMOOTH_CARET_KEY,
+  STATS_MODE_KEY,
+  WEIGHT_MAP_KEY,
   createPrefStore,
   glowToHex,
   hexToGlow,
   normalizeGlow,
+  normalizeStatsMode,
 } from '../src/runtime/prefs.js'
 import { MESSAGES, resolveLocale, t } from '../src/runtime/i18n.js'
 
@@ -72,6 +78,90 @@ describe('prefs persistence & fallback', () => {
     assert.equal(store.readGlow(), '126, 92, 196')
     assert.equal(store.readCardGlass(), true)
     assert.equal(store.readHeaderBand(), false)
+  })
+
+  it('lets a failed write shadow old readable storage until the next successful write or external change', () => {
+    let blocked = true
+    const map = new Map([[ENABLED_KEY, 'on']])
+    const store = createPrefStore(() => ({
+      getItem: k => map.get(k) ?? null,
+      setItem(k, v) { if (blocked) throw Error('quota'); map.set(k, v) },
+      removeItem(k) { if (blocked) throw Error('quota'); map.delete(k) },
+    }))
+    const events = []
+    store.subscribe((snap, key) => events.push([key, snap.enabled]))
+    store.saveEnabled(false)
+    assert.equal(store.readEnabled(), false)
+    assert.equal(map.get(ENABLED_KEY), 'on')
+    store.notifyExternalChange(ENABLED_KEY)
+    assert.equal(store.readEnabled(), true)
+    store.saveEnabled(false)
+    store.saveGlow('1, 2, 3')
+    map.clear()
+    store.notifyExternalChange(null)
+    assert.deepEqual(store.getSnapshot(), DEFAULT_PREFS)
+    assert.deepEqual(events, [
+      ['enabled', false], ['enabled', true], ['enabled', false], ['glow', false], ['storage', true],
+    ])
+    store.saveEnabled(false)
+    blocked = false
+    store.saveEnabled(false)
+    assert.equal(map.get(ENABLED_KEY), 'off')
+    map.delete(ENABLED_KEY)
+    assert.equal(store.readEnabled(), true)
+  })
+
+  it('handles cross-window delete and batched writes even after a premature snapshot read', () => {
+    const map = new Map()
+    const store = createPrefStore(() => ({ getItem: k => map.get(k), setItem: (k, v) => map.set(k, v) }))
+    store.saveGlow('1, 2, 3')
+    const events = []
+    store.subscribe((snap, key) => events.push({ snap, key }))
+    map.delete(GLOW_KEY)
+    map.set(STATS_MODE_KEY, 'icons')
+    store.getSnapshot()
+    store.notifyExternalChange(GLOW_KEY)
+    store.notifyExternalChange(STATS_MODE_KEY)
+    assert.deepEqual(events, [{ key: 'storage', snap: { ...DEFAULT_PREFS, statsMode: 'icons' } }])
+  })
+
+  it('provides reactive subscriptions, stable snapshots, new Stage 3 prefs, and resetDefaults', () => {
+    const map = new Map()
+    const store = createPrefStore(() => ({
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, v),
+      removeItem: (k) => map.delete(k),
+    }))
+    const s1 = store.getSnapshot()
+    const s2 = store.getSnapshot()
+    assert.strictEqual(s1, s2, 'unchanged getSnapshot must preserve object identity for useSyncExternalStore')
+    assert.deepEqual(s1, DEFAULT_PREFS)
+    assert.equal(normalizeStatsMode('invalid'), 'concise')
+    assert.equal(normalizeStatsMode('icons'), 'icons')
+
+    const events = []
+    const unsub = store.subscribe((snap, key) => events.push({ snap, key }))
+    store.saveEnabled(false)
+    store.saveWeightMap(false)
+    store.saveSmoothCaret(false)
+    store.saveStatsMode('icons')
+    store.saveStatsMode('icons') // idempotent: should not fire extra notification
+
+    assert.equal(events.length, 4)
+    assert.equal(map.get(ENABLED_KEY), 'off')
+    assert.equal(map.get(WEIGHT_MAP_KEY), 'off')
+    assert.equal(map.get(SMOOTH_CARET_KEY), 'off')
+    assert.equal(map.get(STATS_MODE_KEY), 'icons')
+
+    // Simulate cross-window storage mutation
+    map.set(STATS_MODE_KEY, 'full')
+    assert.equal(store.notifyExternalChange(STATS_MODE_KEY), true)
+    assert.equal(store.getSnapshot().statsMode, 'full')
+    assert.equal(store.notifyExternalChange('unrelated-key'), false)
+
+    store.resetDefaults()
+    assert.deepEqual(store.getSnapshot(), DEFAULT_PREFS)
+    unsub()
   })
 })
 

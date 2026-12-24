@@ -15,7 +15,15 @@
 
 window.__ModuleLoader__.load({
   id: 'dsh-illuminating-skin',
-  factory: () => {
+  factory(require) {
+    const safeRequire = (id) => {
+      if (typeof require !== 'function') return null
+      try { return require(id) } catch (error) { return null }
+    }
+    const React = safeRequire('react')
+    const UIPrimitives = safeRequire('@deepseek-ai/dsh-client-ui-primitives')
+
+    /* __VERSION__ */
     /* __CSS__ */
 
     /* __RUNTIME__ */
@@ -32,6 +40,11 @@ window.__ModuleLoader__.load({
             if (stale.parentNode !== null) stale.parentNode.removeChild(stale)
           }
         }
+
+        // Detect Web vs Desktop surface before stylesheet injection so first paint
+        // never flashes a bogus 40px/138px Windows titlebar offset on Web/macOS.
+        ctx.effect(() => mountSurface(window), 'illuminating-skin: surface')
+        ctx.effect(() => prefs.installStorageSync(window), 'illuminating-skin: storage sync')
 
         ctx.effect(() => {
           const style = document.createElement('style')
@@ -50,15 +63,36 @@ window.__ModuleLoader__.load({
           return () => bus.dispose()
         }, 'illuminating-skin: dom bus')
 
+        const sessionBridge = createSessionStatsBridge()
+        if (typeof ctx.inject === 'function') {
+          ctx.inject(['uiSession'], (scope) => {
+            if (!scope || !scope.uiSession) return
+            return sessionBridge.attach(scope.uiSession)
+          })
+        }
+
         ctx.effect(() => mountModeDetector(bus), 'illuminating-skin: mode detector')
         ctx.effect(() => mountViewsMore(ctx, bus), 'illuminating-skin: views more')
         ctx.effect(() => mountBrandMenu(bus), 'illuminating-skin: brand menu')
         ctx.effect(() => mountHeaderBand(bus), 'illuminating-skin: header band')
         ctx.effect(() => mountWeightMap(), 'illuminating-skin: weight map')
 
-        ctx.effect(() => mountGlowSwitcher(ctx, bus), 'illuminating-skin: glow switcher')
+        const caretCtrl = createSmoothCaretController(bus)
+        const settingsLink = registerSettingsSection({
+          React,
+          UIPrimitives,
+          ctx,
+          prefStore: prefs,
+          sessionBridge,
+          caretCtrl,
+          pluginVersion: PLUGIN_VERSION,
+        })
+        ctx.effect(() => () => settingsLink.dispose(), 'illuminating-skin: settings link')
+
+        ctx.effect(() => mountGlowSwitcher(ctx, bus, settingsLink), 'illuminating-skin: glow switcher')
         ctx.effect(() => mountComposerMic(bus), 'illuminating-skin: composer dictation')
-        ctx.effect(() => mountComposerDock(bus), 'illuminating-skin: composer dock')
+        ctx.effect(() => mountComposerDock(bus, sessionBridge), 'illuminating-skin: composer dock')
+        ctx.effect(() => caretCtrl.mount(), 'illuminating-skin: smooth caret')
         bus.syncShellAttrs()
       },
     }

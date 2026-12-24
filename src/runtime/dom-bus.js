@@ -1,7 +1,7 @@
 // Layered shared per-frame DOM scheduler, multi-subscriber ResizeObserver,
 // [data-chat-flow] streaming filter, visibility coalescing, and cross-container
 // shell state mirror (body[data-is-right-open / sidebar-collapsed / bt-panel-open / bt-left-open]).
-import { BAND_OFF_ATTR, PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
+import { BAND_OFF_ATTR, DISABLED_ATTR, PLUGIN_ATTR, PLUGIN_ID, SURFACE_ATTR } from './constants.js'
 
 const STRUCTURAL_SEL =
   '[data-composer-seat],[data-composer-card],[data-composer-dock],[data-slot],' +
@@ -57,6 +57,11 @@ export function classifyMutations(records) {
       }
       if (attr === 'data-model-compact') {
         dirty.add('composer')
+        continue
+      }
+      if (attr === 'data-conversation-session' || attr === 'data-conversation-variant' ||
+          attr === 'data-conversation-content' || attr === 'data-sidechat') {
+        dirty.add('composer-dock')
         continue
       }
       if (HEADER_ATTRS.has(attr)) {
@@ -254,6 +259,7 @@ export function createDomBus() {
     const active =
       (mode === 'standalone' || mode === 'bot') &&
       !document.documentElement.hasAttribute('data-is-yielded') &&
+      !document.documentElement.hasAttribute(DISABLED_ATTR) &&
       !document.documentElement.hasAttribute('data-dsh-skin')
     if (!active) {
       clearShellAttrs()
@@ -351,6 +357,10 @@ export function createDomBus() {
         'data-is-mode',
         'data-is-views-more-empty',
         'data-model-compact',
+        'data-conversation-session',
+        'data-conversation-variant',
+        'data-conversation-content',
+        'data-sidechat',
         'data-sidebar-collapsed',
         'data-rightbar-collapsed',
         'data-rightbar-fullscreen',
@@ -369,7 +379,7 @@ export function createDomBus() {
       const dirty = new Set()
       for (const m of records) {
         const attr = m.attributeName
-        if (attr === 'data-dsh-skin' || attr === 'data-is-yielded') {
+        if (attr === 'data-dsh-skin' || attr === 'data-is-yielded' || attr === DISABLED_ATTR) {
           dirty.add('mode')
           dirty.add('yield')
           dirty.add('shell')
@@ -392,7 +402,7 @@ export function createDomBus() {
     })
     rootObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-dsh-skin', 'data-is-yielded', 'data-windows-titlebar', 'data-fullscreen', BAND_OFF_ATTR, 'lang', 'style'],
+      attributeFilter: ['data-dsh-skin', 'data-is-yielded', DISABLED_ATTR, 'data-windows-titlebar', 'data-fullscreen', 'data-platform', SURFACE_ATTR, BAND_OFF_ATTR, 'lang', 'style'],
     })
 
     if (typeof ResizeObserver === 'function') {

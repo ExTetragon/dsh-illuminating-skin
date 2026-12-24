@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { detectMode } from '../src/runtime/mode-detector.js'
+import { detectMode, detectYieldReason } from '../src/runtime/mode-detector.js'
 
 function mockDoc({ bodyAttrs = [], rootAttrs = [], selectors = [] } = {}) {
   const attrSet = new Set(bodyAttrs)
@@ -27,5 +27,14 @@ describe('detectMode', () => {
     assert.equal(detectMode(mockDoc({ bodyAttrs: ['data-dsh-claude-style'], selectors: ['.bt-head'] })), 'yielded')
     assert.equal(detectMode(mockDoc({ bodyAttrs: ['data-islands-ui'] })), 'yielded')
     assert.equal(detectMode(mockDoc({ rootAttrs: ['data-dsh-skin'], selectors: ['.bt-head'] })), 'yielded')
+    assert.equal(detectYieldReason(mockDoc({ bodyAttrs: ['data-dsh-claude-style'] })), 'claude-style')
+    assert.equal(detectYieldReason(mockDoc({ bodyAttrs: ['data-islands-ui'] })), 'islands-ui')
+    assert.equal(detectYieldReason(mockDoc({ rootAttrs: ['data-dsh-skin'] })), 'external-skin')
+    assert.equal(detectYieldReason(mockDoc()), null)
+  })
+
+  it('returns disabled when user master switch is off', () => {
+    assert.equal(detectMode(mockDoc(), { enabled: false }), 'disabled')
+    assert.equal(detectMode(mockDoc({ selectors: ['.bt-head'] }), { enabled: false }), 'disabled')
   })
 })

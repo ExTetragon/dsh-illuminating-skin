@@ -1,6 +1,6 @@
 {
   "name": "dsh-illuminating-skin",
-  "version": "0.5.9",
+  "version": "0.6.0",
   "description": "IntelliJ IDEA 风格的 DSH 毛玻璃皮肤：左栏与窗口标题栏连成一块玻璃，标题栏中央透出可换色的光，主栏与右栏是四周留缝的圆角卡片，设置 / 搜索 / 菜单 / 提示框等浮层统一磨砂，原生支持独立与 DS-Bot 双模式。外观菜单可切换发光颜色、彩色卡片与深浅色主题。",
   "icon": "./assets/icon-180.png",
   "keywords": [

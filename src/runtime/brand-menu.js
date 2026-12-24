@@ -1,5 +1,6 @@
 // Brand menu (standalone S2 & DS-Bot B1/B2).
-import { PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
+import { DISABLED_ATTR, PLUGIN_ATTR, PLUGIN_ID, SURFACE_ATTR } from './constants.js'
+import { spriteIconHtml } from './icons.js'
 import { BOT_TOOLS_KEY, BRAND_ART_KEY, prefs } from './prefs.js'
 import { t } from './i18n.js'
 import { captionWidth } from './header-band.js'
@@ -9,7 +10,7 @@ const FISH_SVG = '<svg class="is-brand__fish" viewBox="0 0 23.16 17.04" fill="no
 
 export function mountBrandMenu(bus) {
   const root = document.documentElement
-  const CHEV = '<svg class="is-brand__chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 3.75 5 6.25 7.5 3.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  const CHEV = spriteIconHtml('chevronDown', { className: 'is-brand__chev', size: 10 })
   const own = document.createElement('button')
   own.type = 'button'
   own.className = 'is-brand'
@@ -43,17 +44,18 @@ export function mountBrandMenu(bus) {
     {
       id: 'search',
       labelKey: 'botSearch',
-      fallbackSvg: '<svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      fallbackSvg: spriteIconHtml('search', { size: 16 }),
     },
     {
       id: 'inbox',
       labelKey: 'botInbox',
+      // Bespoke inbox tray fallback (DS-Bot live SVG is cloned once mounted; ui-primitives only has envelope glyphs)
       fallbackSvg: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5L5.2 4.8A1.5 1.5 0 0 1 6.65 3.7h6.7a1.5 1.5 0 0 1 1.45 1.1l1.7 6.7"/><path d="M3.5 11.5h3.6l1.1 2h3.6l1.1-2h3.6v3.3a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5v-3.3z"/></svg>',
     },
     {
       id: 'new',
       labelKey: 'botNew',
-      fallbackSvg: '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v13M3.5 10h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+      fallbackSvg: spriteIconHtml('plus', { size: 16 }),
     },
   ]
   const toolArt = new Map()
@@ -547,7 +549,7 @@ export function mountBrandMenu(bus) {
       item.setAttribute('role', 'menuitem')
       item.setAttribute('aria-haspopup', 'menu')
       item.innerHTML = '<span class="is-brand-menu__label"></span>' +
-        '<svg class="is-brand-menu__chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M3.75 2.5 6.25 5 3.75 7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        spriteIconHtml('chevronRight', { className: 'is-brand-menu__chev', size: 10 })
       item.firstChild.textContent = label
       item.addEventListener('mousedown', (event) => event.preventDefault())
       item.addEventListener('click', (event) => { event.stopPropagation(); openNative(index, item) })
@@ -657,8 +659,16 @@ export function mountBrandMenu(bus) {
   function sync() {
     if (disposed) return
     const mode = document.body.getAttribute('data-is-mode')
-    const yielded = mode === 'yielded' || root.hasAttribute('data-is-yielded') || root.hasAttribute('data-dsh-skin')
-    const winBand = root.hasAttribute('data-windows-titlebar') && !root.hasAttribute('data-fullscreen')
+    const yielded =
+      mode === 'yielded' ||
+      mode === 'disabled' ||
+      root.hasAttribute('data-is-yielded') ||
+      root.hasAttribute(DISABLED_ATTR) ||
+      root.hasAttribute('data-dsh-skin')
+    const winBand =
+      root.getAttribute(SURFACE_ATTR) !== 'web' &&
+      root.hasAttribute('data-windows-titlebar') &&
+      !root.hasAttribute('data-fullscreen')
     const active = !yielded && (mode === 'standalone' || mode === 'bot') && winBand
     if (!active) {
       watchCenter(false)

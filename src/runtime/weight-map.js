@@ -2,7 +2,8 @@
 // Filters head mutations strictly to <style> and stylesheet <link> nodes, and validates
 // cached CSSStyleRule entries against (selectorText, fontWeight, priority, wraps) so
 // in-place CSSOM edits and equal-count rule replacements never serve stale weights.
-import { G, PLUGIN_ATTR, PLUGIN_ID, STYLE_ID, WEIGHTS_STYLE_ID } from './constants.js'
+import { DISABLED_ATTR, G, PLUGIN_ATTR, PLUGIN_ID, STYLE_ID, WEIGHTS_STYLE_ID } from './constants.js'
+import { prefs } from './prefs.js'
 
 export const WEIGHT_MAP = new Map([
   ['300', '250'], ['400', '350'], ['normal', '350'], ['500', '450'], ['510', '450'],
@@ -151,8 +152,11 @@ export function mountWeightMap() {
     frame = 0
     if (disposed) return
     if (
+      !prefs.readWeightMap() ||
       document.body.getAttribute('data-is-mode') === 'yielded' ||
+      document.body.getAttribute('data-is-mode') === 'disabled' ||
       document.documentElement.hasAttribute('data-is-yielded') ||
+      document.documentElement.hasAttribute(DISABLED_ATTR) ||
       document.documentElement.hasAttribute('data-dsh-skin')
     ) {
       if (last !== '') { last = ''; out.textContent = '' }
@@ -197,7 +201,12 @@ export function mountWeightMap() {
   })
   bodyObserver.observe(document.body, { childList: true })
   const yieldObserver = new MutationObserver(schedule)
-  yieldObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-is-yielded', 'data-dsh-skin'] })
+  yieldObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-is-yielded', DISABLED_ATTR, 'data-dsh-skin'] })
+  const unsubPrefs = prefs.subscribe((_, key) => {
+    if (!disposed && (key === 'weightMap' || key === 'enabled' || key === 'reset' || key === 'storage' || key === 'dsh-illuminating-skin:weight-map' || key === 'dsh-illuminating-skin:enabled')) {
+      schedule()
+    }
+  })
   const onLoad = (e) => {
     const target = e.target
     if (!disposed && isForeignStyleNode(target, out, STYLE_ID)) schedule()
@@ -211,6 +220,7 @@ export function mountWeightMap() {
     headObserver.disconnect()
     bodyObserver.disconnect()
     yieldObserver.disconnect()
+    unsubPrefs()
     document.removeEventListener('load', onLoad, true)
     if (frame !== 0) { window.cancelAnimationFrame(frame); frame = 0 }
     if (out.parentNode !== null) out.parentNode.removeChild(out)

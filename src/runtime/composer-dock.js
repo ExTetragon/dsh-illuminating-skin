@@ -5,8 +5,22 @@
 //   data-is-dock-compact / data-is-model-compact with hysteresis to avoid
 //   threshold oscillation.
 // - Strict READ -> COMPUTE -> DIFF-WRITE phases eliminate forced reflows.
+// - Prefers live uiSession projections on the main conversation dock with
+//   transparent DOM regex fallback and user-selectable statsMode (concise/icons/full).
+import { DISABLED_ATTR } from './constants.js'
+import { STATS_MODE_KEY, prefs } from './prefs.js'
 
 export const DOCK_HYSTERESIS_PX = 14
+
+function mainConversationFor(dock) {
+  if (!dock || typeof dock.closest !== 'function' || dock.closest('[data-sidechat]')) return null
+  const owner = dock.closest('[data-conversation-content],[data-conversation-variant],[data-conversation-session]')
+  return owner?.getAttribute('data-conversation-variant') === 'main' ? owner : null
+}
+
+export function isMainConversationDock(dock) {
+  return mainConversationFor(dock) !== null
+}
 
 export function formatActivityStat(raw) {
   const text = (raw || '').replace(/\s+/g, ' ').trim()
@@ -48,13 +62,14 @@ export function decideDockLayout({
   wasDockCompact,
   wasModelCompact,
   hostCompacted,
+  forceCompact = false,
   hysteresis = DOCK_HYSTERESIS_PX,
 }) {
   const extraGap = (rightExtrasW > 0 ? 12 : 0) + (modelBudgetW > 0 ? 10 : 0) + 16
   const expandedNeed = toolsW + rightExtrasW + expandedDockW + modelBudgetW + extraGap
   let shouldCompact = false
   if (expandedDockW > 0) {
-    if (hostCompacted) {
+    if (forceCompact || hostCompacted) {
       shouldCompact = true
     } else if (wasDockCompact) {
       shouldCompact = expandedNeed + hysteresis > rowAvailable
@@ -73,7 +88,7 @@ export function decideDockLayout({
   return { shouldCompact, needModelCompact, dockW }
 }
 
-export function mountComposerDock(bus) {
+export function mountComposerDock(bus, sessionBridge) {
   const CARD_SEL = '[data-composer-seat] :not([class*="_hero"]) > [data-composer-card]'
   const COMPACT_ATTR = 'data-is-dock-compact'
   const STACK_ATTR = 'data-is-controls-stacked'
@@ -220,13 +235,35 @@ export function mountComposerDock(bus) {
     touchedCards.clear()
     touchedRows.clear()
     touchedDocks.clear()
+    sessionBridge?.setSource('waiting')
+  }
+
+  // Prefer the current session when an outgoing main view is still mounted.
+  function reportSource() {
+    if (!sessionBridge) return
+    const id = sessionBridge.getSnapshot().sessionId
+    let source = 'waiting'
+    for (const dock of touchedDocks) {
+      const state = dockStates.get(dock)
+      if (!dock.isConnected || !state?.source) continue
+      source = state.source
+      if (id && state.sessionId === id) break
+    }
+    sessionBridge.setSource(source)
   }
 
   // Duty A: Pure stat text formatting + lightweight shape signature.
   // Never calls getBoundingClientRect(). Returns true if structural shape
-  // (button count or text length bucket) changed and layout should re-check.
+  // (button count, statsMode, or text length bucket) changed and layout should re-check.
   function syncStats(dock) {
     const state = getDockState(dock)
+    const statsMode = prefs.readStatsMode()
+    const owner = mainConversationFor(dock)
+    state.sessionId = owner?.getAttribute('data-conversation-session') || null
+    const proj = sessionBridge?.getSnapshot()
+    const useProj = proj?.live && state.sessionId !== null && proj.sessionId === state.sessionId
+    let usedProjection = false
+    let usedDom = false
     const items = []
     for (const anchor of dock.querySelectorAll('[data-composer-stat]')) {
       const kind = anchor.getAttribute('data-composer-stat')
@@ -235,8 +272,25 @@ export function mountComposerDock(bus) {
       if (pill === null) continue
       const label = pill.querySelector('[class*="_label"]')
       const raw = label !== null ? (label.textContent || '') : ''
-      const short = kind === 'activity' ? formatActivityStat(raw) : formatUsageStat(raw)
-      if (pill.getAttribute(TEXT_ATTR) !== short) pill.setAttribute(TEXT_ATTR, short)
+      const cleanRaw = raw.replace(/\s+/g, ' ').trim()
+      let displayText = ''
+      if (statsMode === 'full') {
+        if (pill.hasAttribute(TEXT_ATTR)) pill.removeAttribute(TEXT_ATTR)
+        displayText = cleanRaw
+      } else {
+        let short = ''
+        if (useProj) {
+          short = kind === 'activity' ? proj.activityText : proj.usageText
+        }
+        if (short === '') {
+          short = kind === 'activity' ? formatActivityStat(raw) : formatUsageStat(raw)
+          if (short) usedDom = true
+        } else {
+          usedProjection = true
+        }
+        if (pill.getAttribute(TEXT_ATTR) !== short) pill.setAttribute(TEXT_ATTR, short)
+        displayText = short
+      }
       const tip = (pill.getAttribute('aria-label') || raw.replace(/\s*·\s*/g, ' · ').trim()).trim()
       if (tip !== '' && pill.title !== tip) {
         if (!savedTitles.has(pill)) {
@@ -246,8 +300,11 @@ export function mountComposerDock(bus) {
         }
         pill.title = tip
       }
-      items.push({ kind, text: short })
+      items.push({ kind, text: displayText })
     }
+    state.source = !owner || !items.length ? null
+      : statsMode === 'full' ? 'host'
+      : usedProjection ? (usedDom ? 'mixed' : 'live') : 'dom'
     // Include context meter button if present
     for (const btn of dock.querySelectorAll('button')) {
       if (btn.closest('[data-composer-stat]') !== null) continue
@@ -257,10 +314,10 @@ export function mountComposerDock(bus) {
       items.push({ kind: 'context', text: txt })
     }
     state.items = items
-    // Shape key uses item kinds + length buckets (e.g. "25.0 tok/s" and "50.2 tok/s"
-    // share identical length 10, so digit ticks never invalidate cached width).
+    // Shape key uses statsMode + item kinds + length buckets (e.g. "25.0 tok/s"
+    // and "50.2 tok/s" share identical length 10, so digit ticks never invalidate width).
     const lang = document.documentElement ? document.documentElement.lang : ''
-    const nextShape = fontGen + '|' + lang + '|' + items.map((it) => it.kind + ':' + it.text.length).join(',')
+    const nextShape = statsMode + '|' + fontGen + '|' + lang + '|' + items.map((it) => it.kind + ':' + it.text.length).join(',')
     const changed = nextShape !== state.shapeKey
     if (changed) {
       state.shapeKey = nextShape
@@ -321,6 +378,7 @@ export function mountComposerDock(bus) {
       const shapeChanged = syncStats(dock)
       if (!dock.hasAttribute(COMPACT_ATTR) || shapeChanged) needLayout = true
     }
+    reportSource()
     if (needLayout) bus.schedule(['composer-dock'])
   })
 
@@ -351,6 +409,7 @@ export function mountComposerDock(bus) {
     const on =
       document.body.getAttribute('data-is-mode') === 'standalone' &&
       !document.documentElement.hasAttribute('data-is-yielded') &&
+      !document.documentElement.hasAttribute(DISABLED_ATTR) &&
       !document.documentElement.hasAttribute('data-dsh-skin')
     const nextResize = new Set()
     const nextSources = new Set()
@@ -385,6 +444,7 @@ export function mountComposerDock(bus) {
 
       const recording = row.querySelector(':scope > [class*="_trailingActive"]') !== null
       if (recording) {
+        getDockState(dock).source = null
         snapshots.push({ card, row, dock, recording: true })
         continue
       }
@@ -495,6 +555,7 @@ export function mountComposerDock(bus) {
         wasDockCompact,
         wasModelCompact,
         hostCompacted,
+        forceCompact: prefs.readStatsMode() === 'icons',
       })
 
       // Model and stats have reached their minimum widths. Use the real
@@ -555,6 +616,7 @@ export function mountComposerDock(bus) {
       if (!activeDocks.has(dock)) { clearDock(dock); touchedDocks.delete(dock) }
     }
     syncObserved(nextResize, nextSources)
+    reportSource()
     if (needFollowUp) bus.schedule(['composer-dock'])
   }
 
@@ -566,6 +628,38 @@ export function mountComposerDock(bus) {
 
   sync()
   const unsub = bus.subscribe(['mode', 'yield', 'composer', 'composer-dock', 'lang'], sync, 80)
+  const unsubSession = sessionBridge
+    ? sessionBridge.subscribe(() => {
+        if (disposed) return
+        const mode = document.body.getAttribute('data-is-mode')
+        if (
+          mode !== 'standalone' ||
+          document.documentElement.hasAttribute('data-is-yielded') ||
+          document.documentElement.hasAttribute(DISABLED_ATTR) ||
+          document.documentElement.hasAttribute('data-dsh-skin')
+        ) {
+          return
+        }
+        let needLayout = false
+        for (const dock of touchedDocks) {
+          if (!dock.isConnected || !isMainConversationDock(dock)) continue
+          const shapeChanged = syncStats(dock)
+          if (!dock.hasAttribute(COMPACT_ATTR) || shapeChanged) needLayout = true
+        }
+        reportSource()
+        if (needLayout) bus.schedule(['composer-dock'])
+      })
+    : () => {}
+  const unsubPrefs = prefs.subscribe((_, key) => {
+    if (disposed) return
+    if (key === 'statsMode' || key === 'reset' || key === 'storage' || key === STATS_MODE_KEY) {
+      for (const dock of touchedDocks) {
+        const st = dockStates.get(dock)
+        if (st !== undefined) st.expandedMeasured = false
+      }
+      bus.schedule(['composer-dock'])
+    }
+  })
   if (document.fonts && typeof document.fonts.addEventListener === 'function') {
     document.fonts.addEventListener('loadingdone', onFontChange)
   }
@@ -576,6 +670,8 @@ export function mountComposerDock(bus) {
   return () => {
     disposed = true
     unsub()
+    unsubSession()
+    unsubPrefs()
     dockObserver.disconnect()
     for (const el of watchedResize) bus.unobserveResize(el, onDockResize)
     if (document.fonts && typeof document.fonts.removeEventListener === 'function') {

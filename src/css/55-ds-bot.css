@@ -99,4 +99,5 @@ html[data-is-brand="bot"] {{BOT_BODY}} header[class*="_header"] .bt-head .bt-isl
 {{BOTX}} [data-composer-seat] [data-composer-card] .bt-mic-note{bottom:calc(var(--is-comp-row) + var(--is-comp-gap) + 40px)!important}
 {{BOTX}}{--dsw-specific-sidebar-fill:transparent!important;--bt-leftcol-fill:transparent}
 {{BOTX}} [class*="_centerCol"]{--dsw-specific-sidebar-fill:var(--dsw-alias-bg-base)!important}
-{{G}} body > .is-glow{position:fixed!important;z-index:31!important;margin:0!important;top:calc((var(--dsh-windows-titlebar-height, 40px) - 26px) / 2)!important;right:calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 12px)!important}
+{{ACTIVE}} > .is-glow{position:fixed!important;z-index:31!important;margin:0!important;top:max(var(--is-card-gap,8px),calc((var(--dsh-frame-top-clearance,var(--dsh-windows-titlebar-height,40px)) - 26px) / 2))!important;right:14px!important}
+{{G}}[data-windows-titlebar]:not([data-fullscreen]):not([data-is-surface="web"]) body:is([data-is-mode="standalone"],[data-is-mode="bot"]) > .is-glow{top:calc((var(--dsh-windows-titlebar-height, 40px) - 26px) / 2)!important;right:calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 12px)!important}

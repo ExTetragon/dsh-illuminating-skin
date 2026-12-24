@@ -16,17 +16,22 @@ const OUTPUT_PATH = path.join(ROOT, 'lib', 'client.js')
 
 export const RUNTIME_FILES = [
   'constants.js',
+  'surface.js',
   'prefs.js',
   'i18n.js',
+  'icons.js',
+  'session-stats.js',
   'dom-bus.js',
   'mode-detector.js',
   'glow-switcher.js',
   'header-band.js',
   'composer-mic.js',
   'composer-dock.js',
+  'smooth-caret.js',
   'brand-menu.js',
   'views-more.js',
   'weight-map.js',
+  'settings-page.js',
 ]
 
 // String-aware CSS block comment stripper (preserves strings/URLs untouched).
@@ -118,14 +123,18 @@ function indentBlock(text, spaces) {
 }
 
 export function buildClientSource() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+  const version = typeof pkg.version === 'string' ? pkg.version : '0.0.0'
   const css = buildCss()
   const runtime = buildRuntime()
   const template = fs.readFileSync(TEMPLATE_PATH, 'utf8').replace(/\r\n/g, '\n')
+  const versionDecl = 'const PLUGIN_VERSION = ' + JSON.stringify(version)
   const cssDecl = 'const CSS = ' + JSON.stringify(css)
   const output = template
+    .replace('    /* __VERSION__ */', indentBlock(versionDecl, 4))
     .replace('    /* __CSS__ */', indentBlock(cssDecl, 4))
     .replace('    /* __RUNTIME__ */', indentBlock(runtime, 4))
-  return { output, css }
+  return { output, css, version }
 }
 
 const isMain = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)

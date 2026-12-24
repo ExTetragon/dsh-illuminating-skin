@@ -1,5 +1,6 @@
 // Glow switcher runtime: mounts the title-bar appearance trigger & popover menu.
-import { BAND_OFF_ATTR, PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
+import { BAND_OFF_ATTR, DISABLED_ATTR, PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
+import { spriteIconHtml } from './icons.js'
 import { GLOW_PRESETS, glowToHex, hexToGlow, normalizeGlow, prefs } from './prefs.js'
 import { t } from './i18n.js'
 
@@ -13,7 +14,7 @@ export function findGlowHost() {
   return document.body
 }
 
-export function mountGlowSwitcher(ctx, bus) {
+export function mountGlowSwitcher(ctx, bus, settingsLink) {
   const root = document.createElement('div')
   root.className = 'is-glow'
   root.setAttribute(PLUGIN_ATTR, PLUGIN_ID)
@@ -26,12 +27,11 @@ export function mountGlowSwitcher(ctx, bus) {
   trigger.setAttribute('aria-expanded', 'false')
   trigger.innerHTML =
     '<span class="is-glow__swatch"></span>' +
-    '<svg class="is-glow__chev" width="8" height="8" viewBox="0 0 10 10" aria-hidden="true">' +
-    '<path d="M2.5 3.75 5 6.25 7.5 3.75" fill="none" stroke="currentColor" stroke-width="1.5" ' +
-    'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    spriteIconHtml('chevronDown', { className: 'is-glow__chev', size: 10 })
 
   const menu = document.createElement('div')
   menu.className = 'is-glow__menu'
+  menu.setAttribute(PLUGIN_ATTR, PLUGIN_ID)
   menu.setAttribute('role', 'listbox')
   menu.hidden = true
 
@@ -57,7 +57,7 @@ export function mountGlowSwitcher(ctx, bus) {
 
     const check = document.createElement('span')
     check.className = 'is-glow__check'
-    check.textContent = '\u2713'
+    check.innerHTML = spriteIconHtml('check', { size: 13 })
 
     option.append(dot, name, check)
     option.addEventListener('click', () => {
@@ -100,29 +100,10 @@ export function mountGlowSwitcher(ctx, bus) {
   toggle.append(toggleLabel, toggleSwitch)
   menu.appendChild(toggle)
 
-  const bandRow = document.createElement('div')
-  bandRow.className = 'is-glow__toggle is-glow__band'
-  const bandLabel = document.createElement('span')
-  bandLabel.className = 'is-glow__toggle-label'
-  const bandSwitch = document.createElement('button')
-  bandSwitch.type = 'button'
-  bandSwitch.className = 'is-glow__switch'
-  bandSwitch.setAttribute('role', 'switch')
-  const bandKnob = document.createElement('span')
-  bandKnob.className = 'is-glow__knob'
-  bandSwitch.appendChild(bandKnob)
-  bandRow.append(bandLabel, bandSwitch)
-  menu.appendChild(bandRow)
-
-  function applyBand(on, persist) {
+  function applyBand(on) {
     if (on) document.documentElement.removeAttribute(BAND_OFF_ATTR)
     else document.documentElement.setAttribute(BAND_OFF_ATTR, '')
-    bandSwitch.setAttribute('aria-checked', on ? 'true' : 'false')
-    if (persist) prefs.saveHeaderBand(on)
   }
-  bandSwitch.addEventListener('click', () =>
-    applyBand(document.documentElement.hasAttribute(BAND_OFF_ATTR), true))
-  applyBand(prefs.readHeaderBand(), false)
 
   const themeRow = document.createElement('div')
   themeRow.className = 'is-glow__toggle is-glow__theme'
@@ -133,6 +114,21 @@ export function mountGlowSwitcher(ctx, bus) {
   themeButton.className = 'is-glow__theme-value'
   themeRow.append(themeLabel, themeButton)
   menu.appendChild(themeRow)
+
+  const moreRow = document.createElement('button')
+  moreRow.type = 'button'
+  moreRow.className = 'is-glow__more'
+  moreRow.innerHTML = spriteIconHtml('sliders', { className: 'is-glow__more-ico', size: 13 }) + '<span class="is-glow__more-label"></span>'
+  const moreLabel = moreRow.querySelector('.is-glow__more-label')
+  const syncMoreVisible = () => {
+    moreRow.hidden = !(settingsLink && typeof settingsLink.isAvailable === 'function' && settingsLink.isAvailable())
+  }
+  syncMoreVisible()
+  moreRow.addEventListener('click', () => {
+    setOpenState(false)
+    if (settingsLink && typeof settingsLink.open === 'function') settingsLink.open()
+  })
+  menu.appendChild(moreRow)
 
   const THEME_CYCLE = ['light', 'dark', 'system']
 
@@ -189,10 +185,9 @@ export function mountGlowSwitcher(ctx, bus) {
     picker.setAttribute('aria-label', t('customAria'))
     toggleLabel.textContent = t('cardGlass')
     toggleSwitch.setAttribute('aria-label', t('cardGlassAria'))
-    bandLabel.textContent = t('headerBand')
-    bandSwitch.setAttribute('aria-label', t('headerBandAria'))
     themeLabel.textContent = t('theme')
     themeButton.setAttribute('aria-label', t('themeAria'))
+    moreLabel.textContent = t('moreSettings')
     tip.textContent = t('appearance')
     syncTheme()
   }
@@ -264,19 +259,39 @@ export function mountGlowSwitcher(ctx, bus) {
   trigger.addEventListener('pointerleave', hideTip)
   trigger.addEventListener('pointerdown', hideTip)
 
+  function positionMenu() {
+    const r = trigger.getBoundingClientRect()
+    if (r.width === 0) return
+    const top = Math.max(8, Math.round(r.bottom + 8))
+    const width = document.documentElement.clientWidth
+    const height = document.documentElement.clientHeight
+    const right = Math.min(Math.round(width - r.right), width - menu.offsetWidth - 8)
+    menu.style.top = top + 'px'
+    menu.style.right = Math.max(8, right) + 'px'
+    menu.style.maxHeight = Math.max(0, height - top - 8) + 'px'
+  }
+
   function setOpenState(next) {
     if (next) {
       hideTip()
       syncTheme()
+      if (!menu.isConnected && document.body) document.body.appendChild(menu)
     }
     open = next
     menu.hidden = !next
     trigger.setAttribute('aria-expanded', next ? 'true' : 'false')
     if (next) {
+      positionMenu()
       const active = optionEntries.find((e) => e.option.getAttribute('data-active') === 'true')
-      if (active !== undefined) active.option.focus()
+      if (active !== undefined) {
+        active.option.focus({ preventScroll: true })
+        active.option.scrollIntoView({ block: 'nearest' })
+      }
     }
   }
+
+  const onMenuResize = () => { if (open && !disposed) positionMenu() }
+  window.addEventListener('resize', onMenuResize, { passive: true })
 
   trigger.addEventListener('click', (event) => {
     event.stopPropagation()
@@ -288,16 +303,18 @@ export function mountGlowSwitcher(ctx, bus) {
       setOpenState(true)
     }
   })
-  root.addEventListener('keydown', (event) => {
+  const onEscapeKey = (event) => {
     if (event.key === 'Escape' && open) {
       event.stopPropagation()
       setOpenState(false)
       trigger.focus()
     }
-  })
+  }
+  root.addEventListener('keydown', onEscapeKey)
+  menu.addEventListener('keydown', onEscapeKey)
 
   const onPointerDown = (event) => {
-    if (open && !root.contains(event.target)) setOpenState(false)
+    if (open && !root.contains(event.target) && !menu.contains(event.target)) setOpenState(false)
   }
   document.addEventListener('pointerdown', onPointerDown, true)
 
@@ -305,7 +322,9 @@ export function mountGlowSwitcher(ctx, bus) {
   let yieldedState = false
   const isYielded = () =>
     document.body.getAttribute('data-is-mode') === 'yielded' ||
+    document.body.getAttribute('data-is-mode') === 'disabled' ||
     document.documentElement.hasAttribute('data-is-yielded') ||
+    document.documentElement.hasAttribute(DISABLED_ATTR) ||
     document.documentElement.hasAttribute('data-dsh-skin')
 
   function applyYieldState() {
@@ -322,15 +341,17 @@ export function mountGlowSwitcher(ctx, bus) {
     } else {
       applyGlow(prefs.readGlow(), false)
       applyCardGlass(prefs.readCardGlass(), false)
-      applyBand(prefs.readHeaderBand(), false)
+      applyBand(prefs.readHeaderBand())
       place()
     }
   }
 
-  root.append(trigger, menu)
+  root.append(trigger)
+  if (document.body) document.body.appendChild(menu)
   if (isYielded()) {
     yieldedState = true
   } else {
+    applyBand(prefs.readHeaderBand())
     applyGlow(prefs.readGlow(), false)
     applyCardGlass(prefs.readCardGlass(), false)
   }
@@ -366,14 +387,27 @@ export function mountGlowSwitcher(ctx, bus) {
   }
 
   const unsub = bus.subscribe(['mode', 'yield', 'header', 'lang'], syncPlacement, 35)
+  const unsubSettings = settingsLink && typeof settingsLink.subscribe === 'function'
+    ? settingsLink.subscribe(syncMoreVisible)
+    : () => {}
+  const unsubPrefs = prefs.subscribe((snap) => {
+    if (disposed || isYielded()) return
+    applyGlow(snap.glow, false)
+    applyCardGlass(snap.cardGlass, false)
+    applyBand(snap.headerBand)
+  })
 
   return () => {
     disposed = true
     unsub()
+    unsubSettings()
+    unsubPrefs()
     themeObserver.disconnect()
+    window.removeEventListener('resize', onMenuResize)
     document.removeEventListener('pointerdown', onPointerDown, true)
     hideTip()
     setOpenState(false)
+    if (menu.parentNode !== null) menu.parentNode.removeChild(menu)
     if (root.parentNode !== null) root.parentNode.removeChild(root)
     document.documentElement.style.removeProperty('--is-glow-rgb')
     document.documentElement.removeAttribute('data-dsh-card-glass')
