@@ -1,7 +1,8 @@
 {
   "name": "dsh-illuminating-skin",
   "version": "0.5.9",
-  "description": "IntelliJ IDEA 风格的 DSH 毛玻璃皮肤：左栏与窗口标题栏连成一块玻璃，标题栏中央透出可换色的光，主栏是四周留缝的圆角卡片，设置 / 搜索 / 菜单 / 提示框等浮层统一磨砂。可独立使用（会话标题与视图标签自动放进标题栏），也可搭配 dsh-claude-style（此时只改配色）。外观菜单可切换发光颜色、彩色卡片与深浅色主题。",
+  "description": "IntelliJ IDEA 风格的 DSH 毛玻璃皮肤：左栏与窗口标题栏连成一块玻璃，标题栏中央透出可换色的光，主栏与右栏是四周留缝的圆角卡片，设置 / 搜索 / 菜单 / 提示框等浮层统一磨砂，原生支持独立与 DS-Bot 双模式。外观菜单可切换发光颜色、彩色卡片与深浅色主题。",
+  "icon": "./assets/icon-180.png",
   "keywords": [
     "dsh-plugin",
     "deepseek-harness",
@@ -31,33 +32,59 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
+    "./skin.json": "./skin.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon-180": "./assets/icon-180.png",
     "./package.json": "./package.json"
   },
   "files": [
     "lib",
     "cordis.patch.yml",
+    "skin.json",
+    "screenshots.json",
+    "locale/*.json",
+    "assets/",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.2-rc.1 <0.5.0-0"
+  },
+  "os": [
+    "darwin",
+    "linux",
+    "win32"
+  ],
   "scripts": {
     "check": "node --check lib/client.js && node --check lib/index.js"
   },
-  "peerDependencies": {
-    "dsh-claude-style": ">=0.19.0"
-  },
-  "peerDependenciesMeta": {
-    "dsh-claude-style": {
-      "optional": true
-    }
-  },
   "dsh": {
+    "manifestVersion": 1,
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
     "client": {
       "inject": ["theme"],
-      "platform": "web"
+      "platform": "web",
+      "immediately": true
+    },
+    "engines": {
+      "dsh": ">=0.2.2-rc.1 <0.5.0-0"
+    },
+    "compatibility": {
+      "dsh": ">=0.2.2-rc.1 <0.5.0-0",
+      "node": ">=20",
+      "platforms": [
+        "win32",
+        "darwin",
+        "linux"
+      ],
+      "surfaces": [
+        "web"
+      ]
     }
   }
 }

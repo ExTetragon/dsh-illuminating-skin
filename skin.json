@@ -1,0 +1,11 @@
+{
+  "id": "illuminating-skin",
+  "name": "Illuminating Skin",
+  "tagline": "IDEA 风格毛玻璃皮肤：标题栏可换色发光、彩色圆角卡片，原生支持独立与 DS-Bot 双模式",
+  "accent": "#4864c1",
+  "bodyAttr": "data-is-mode",
+  "package": "dsh-illuminating-skin",
+  "wiring": {
+    "id": "illuminating-skin"
+  }
+}
