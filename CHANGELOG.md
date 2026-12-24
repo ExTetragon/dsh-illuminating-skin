@@ -2,6 +2,21 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.5.9] - 2026-12-24
+
+独立模式输入框底部恢复会话统计与 token 用量两个原生按钮，重构右侧排列顺序并支持窄宽优先收起文字。
+
+### 变更
+
+- **输入框右侧工具区重排（独立模式）**：
+  - 将模型选择菜单（`[data-slot="conversation.input.model"]`）固定在工具行最右侧，上下文占用环与恢复后的两个统计按钮依次紧贴在其左侧，排列顺序为 `会话统计 → token 用量 → 上下文 → 模型选择（最右）`。
+  - 兼容宿主内联 `display: contents` 插槽：对非空 `[data-slot="conversation.input.model"]` 设为 `display: inline-flex!important` 以承载左侧预留边距（`--is-comp-dock-reserve`），并保持 `[data-composer-dock]` 作为卡片兄弟节点通过 CSS Anchor Positioning 与 `--is-comp-dock-right` 动态贴齐模型左缘，不搬动 React DOM、完整保留原生点击详情弹窗。
+- **统计按钮文字精简**：
+  - 新增 `formatActivityStat()` / `formatUsageStat()` 与第 10 个运行时 effect `mountComposerDock()`：会话统计仅展示生成速度（如 `277 tok/s`，无速度时仅显示图标），token 用量统一展示为 `xxxM tok / 97%`（兼容中/英/日/西语，单侧缺失时只展示已有项）。
+  - 通过 `data-is-stat-text` 属性与 CSS `::after` 渲染精简文案而不改写 React 文本节点，并将完整原始统计同步到按钮 `title` 供悬停查看。
+- **窄宽两级自适应折叠**：
+  - 宽度不足时优先为 `[data-composer-dock]` 标记 `data-is-dock-compact`，将会话统计、token 用量、上下文三个按钮同步折叠为 `24px` 紧凑图标，保留模型选择器完整文字；极窄时再通过 `data-is-model-compact` 将模型选择器折叠为图标，避免与左侧工具区重叠，拉宽后自动恢复展开。
+
 ## [0.5.8] - 2026-12-02
 
 适配 `ds-bot@0.4.5` 左栏标题占位、顶栏工具栏（收件箱与未读角标）及分组列表悬停竖线，并加固热重载 DOM 残留清理。
