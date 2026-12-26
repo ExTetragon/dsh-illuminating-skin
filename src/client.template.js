@@ -2,12 +2,13 @@
 // GENERATED FILE — built from src/ via `npm run build` (`scripts/build.mjs`).
 // Do not edit lib/client.js directly; edit src/ and rebuild.
 //
-// IntelliJ IDEA (dark / light) in DSH form: one continuous L-shaped slab of
-// glass with a colour-switchable centre title-bar glow and inset rounded cards.
+// Flat card-style frosted-glass skin (dark / light) for DSH: one continuous
+// L-shaped slab of glass with a colour-switchable centre title-bar glow and
+// inset rounded cards.
 //
-// Two native render modes:
+// Supported render shells:
 //   1) standalone  classic DeepSeek Harness agent shell
-//   2) bot         ds-bot team shell (.bt-leftcol / .bt-head)
+//   2) bot         compatible ds-bot team shell (.bt-leftcol / .bt-head)
 //
 // If another full theme (e.g. dsh-claude-style or dsh-islands-ui) is active on
 // <body>, detectMode() yields cleanly (html[data-is-yielded]) so the two skins

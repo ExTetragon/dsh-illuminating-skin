@@ -647,7 +647,7 @@ export function createHomeGuideController({ React, ReactDOM, ReactDOMClient, ctx
 
       const axisMax = hsNiceAxisMax(maxDay)
       const ticks = [1, 0.75, 0.5, 0.25, 0]
-      const labelIndices = hgSelectAxisLabels(cols.length, plotWidth, 56)
+      const labelIndices = hgSelectAxisLabels(cols.length, plotWidth, lang === 'zh' ? 88 : 72)
 
       return h(
         'div',
@@ -694,9 +694,9 @@ export function createHomeGuideController({ React, ReactDOM, ReactDOMClient, ctx
         h(
           'div',
           { className: 'is-home__axis' },
-          labelIndices.map((idx) => {
+          labelIndices.map((idx, pos) => {
             const leftPct = cols.length > 1 ? (idx / (cols.length - 1)) * 100 : 0
-            const align = idx === 0 ? '0%' : idx === cols.length - 1 ? '-100%' : '-50%'
+            const align = (idx === 0 || (pos === 0 && leftPct <= 16)) ? '0%' : idx === cols.length - 1 ? '-100%' : '-50%'
             return h(
               'span',
               {

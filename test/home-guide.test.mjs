@@ -53,6 +53,12 @@ describe('home-guide greetings, formatting & chart helpers', () => {
     const labels = hgSelectAxisLabels(30, 300, 60)
     assert.ok(labels.length >= 1 && labels.length <= 6)
     assert.equal(labels[labels.length - 1], 29)
+
+    // Wide spacing for Chinese dates keeps final right-aligned tick clear of penultimate tick
+    const zhLabels = hgSelectAxisLabels(22, 422, 88)
+    assert.equal(zhLabels[zhLabels.length - 1], 21)
+    assert.ok(zhLabels.length <= 5)
+    assert.ok(zhLabels[zhLabels.length - 1] - zhLabels[zhLabels.length - 2] >= 5)
   })
 
   it('builds client fallback summary excluding blank, subagent, and side sessions', () => {
