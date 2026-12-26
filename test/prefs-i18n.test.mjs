@@ -243,6 +243,11 @@ describe('prefs persistence & fallback', () => {
     store.saveEffortShake(false)
     store.saveEffortShowOff(true)
     store.saveEffortForceTakeover(true)
+    store.saveNickname('  ExTetragon \t ')
+    store.saveHomeGuide(false)
+    store.saveHomeGreetingMode('fixed')
+    store.saveHomeScope('workspace')
+    store.saveHomeBookFun(false)
 
     assert.equal(map.get(LIGHT_RENDER_KEY), 'on')
     assert.equal(map.get(FONT_PRESET_KEY), 'custom')
@@ -278,6 +283,11 @@ describe('prefs persistence & fallback', () => {
     assert.equal(snap.effortShake, false)
     assert.equal(snap.effortShowOff, true)
     assert.equal(snap.effortForceTakeover, true)
+    assert.equal(snap.nickname, 'ExTetragon')
+    assert.equal(snap.homeGuide, false)
+    assert.equal(snap.homeGreetingMode, 'fixed')
+    assert.equal(snap.homeScope, 'workspace')
+    assert.equal(snap.homeBookFun, false)
 
     store.resetDefaults()
     assert.deepEqual(store.getSnapshot(), DEFAULT_PREFS)

@@ -3,6 +3,7 @@
 // manages atomic `$DSH_HOME/state/illuminating-skin/usage-config.json` persistence,
 // and coordinates Host-only balance/quota polling with zero external npm dependencies.
 import { ubAsRecord, ubNormalizeUsageConfig, ubOriginOf } from '../shared/usage-core.js'
+import { createHomeStatsCollector } from './home-stats.js'
 import { readAntigravityUsage, resolveAgyExecutable } from './source-antigravity.js'
 import {
   executeCcSwitchUsageScript,
@@ -40,7 +41,7 @@ export const name = 'illuminating-skin'
 export const inject = []
 
 export const USAGE_RPC_NAMESPACE = 'illuminating-usage'
-export const USAGE_RPC_ENDPOINTS = Object.freeze(['getState', 'saveConfig', 'describeCredentials'])
+export const USAGE_RPC_ENDPOINTS = Object.freeze(['getState', 'saveConfig', 'describeCredentials', 'getHomeStats'])
 
 const URPC_VOLATILE_WRITE = Symbol.for('cosmokit.volatile.write')
 
@@ -288,6 +289,7 @@ export function createIlluminatingHostUsage(ctx, deps = {}) {
 
   const httpReader = createTargetReader({ fetch: fetchImpl, now })
 
+  const homeStats = createHomeStatsCollector(ctx, deps.homeStats)
   const store = new UsageStateStore({
     clock: urpcCreateClock(now),
     isEnabled: () => config.enabled,
@@ -509,17 +511,32 @@ export function createIlluminatingHostUsage(ctx, deps = {}) {
         },
       }
     }
+    if (endpoint === 'getHomeStats') {
+      const scope = typeof input.scope === 'string' ? input.scope : 'active'
+      const workspaceId = typeof input.workspaceId === 'string' ? input.workspaceId : ''
+      const value = await homeStats.getStats(scope, workspaceId, { force: input.force === true })
+      return { ok: true, value }
+    }
     return { ok: false, error: { code: 'not-found', message: 'Unknown usage endpoint: ' + endpoint, details: {} } }
   }
 
   if (ctx && typeof ctx.on === 'function') {
     ctx.on('deepseek-account/signed-out', () => store.clear('deepseek:account'))
     ctx.on('session/event', (...args) => {
-      if (args[1] && typeof args[1] === 'object' && args[1].type === 'turn/end') store.onTurnEnd()
+      if (args[1] && typeof args[1] === 'object' && args[1].type === 'turn/end') {
+        store.onTurnEnd()
+        homeStats.invalidate()
+      }
     })
   }
   if (ctx && typeof ctx.effect === 'function') {
-    ctx.effect(() => store.start(), 'illuminating-skin: usage refresh scheduling')
+    ctx.effect(() => {
+      const stopUsage = store.start()
+      return () => {
+        stopUsage()
+        homeStats.dispose()
+      }
+    }, 'illuminating-skin: usage refresh scheduling')
   } else {
     store.start()
   }
@@ -537,9 +554,13 @@ export function createIlluminatingHostUsage(ctx, deps = {}) {
 
   return {
     store,
+    homeStats,
     rpcHandler,
     getConfig: () => config,
-    dispose: () => store.stop(),
+    dispose: () => {
+      store.stop()
+      homeStats.dispose()
+    },
   }
 }
 

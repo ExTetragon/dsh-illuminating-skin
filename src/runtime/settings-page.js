@@ -5,7 +5,8 @@
 import { DSW_ICONS, spriteIconEl } from './icons.js'
 import { t } from './i18n.js'
 import { detectMode, detectYieldReason } from './mode-detector.js'
-import { CARD_STYLES, EFFORT_MEMORY_MODES, EFFORT_MOTIONS, EFFORT_THEMES, EFFORT_TICK_MODES, FONT_PRESETS, GLOW_PRESETS, STATS_MODES, glowToHex, hexToGlow, prefs, sanitizeFontInput } from './prefs.js'
+import { HOME_GREETING_MODES, HOME_SCOPES } from '../shared/home-stats-core.js'
+import { CARD_STYLES, EFFORT_MEMORY_MODES, EFFORT_MOTIONS, EFFORT_THEMES, EFFORT_TICK_MODES, FONT_PRESETS, GLOW_PRESETS, STATS_MODES, glowToHex, hexToGlow, prefs, sanitizeFontInput, sanitizeNickname } from './prefs.js'
 import { createUsageSettingsGroup } from './settings-usage.js'
 import { detectSurface } from './surface.js'
 
@@ -168,6 +169,7 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
     const [confirmReset, setConfirmReset] = React.useState(false)
     const [fontSansDraft, setFontSansDraft] = React.useState(snap.customFontSans)
     const [fontMonoDraft, setFontMonoDraft] = React.useState(snap.customFontMono)
+    const [nicknameDraft, setNicknameDraft] = React.useState(snap.nickname)
 
     React.useEffect(() => {
       setFontSansDraft((cur) => (sanitizeFontInput(cur) === snap.customFontSans ? cur : snap.customFontSans))
@@ -176,6 +178,10 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
     React.useEffect(() => {
       setFontMonoDraft((cur) => (sanitizeFontInput(cur) === snap.customFontMono ? cur : snap.customFontMono))
     }, [snap.customFontMono])
+
+    React.useEffect(() => {
+      setNicknameDraft((cur) => (sanitizeNickname(cur) === snap.nickname ? cur : snap.nickname))
+    }, [snap.nickname])
 
     React.useEffect(() => {
       if (modelPickerCtrl) modelPickerCtrl.probeNow()
@@ -631,6 +637,119 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
               snap.fontPreset !== 'google-sans',
             ),
           ),
+          h(
+            'div',
+            { className: 'is-settings__row' },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('nickname', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('nicknameDesc', lang)),
+            ),
+            h(
+              'div',
+              { className: 'is-settings__provControls' },
+              h('input', {
+                type: 'text',
+                className: 'is-settings__input is-settings__input--wide',
+                value: nicknameDraft,
+                maxLength: 32,
+                placeholder: t('nicknamePlaceholder', lang),
+                'aria-label': t('nickname', lang),
+                onChange: (event) => {
+                  const raw = event.target.value
+                  setNicknameDraft(raw)
+                  store.saveNickname(raw)
+                },
+                onBlur: () => setNicknameDraft(sanitizeNickname(nicknameDraft)),
+              }),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'is-settings__btn',
+                  disabled: nicknameDraft.trim() === '',
+                  onClick: () => {
+                    setNicknameDraft('')
+                    store.saveNickname('')
+                  },
+                },
+                t('nicknameClear', lang),
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'is-settings__row' },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('homeGuide', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('homeGuideDesc', lang)),
+            ),
+            renderSwitch(snap.homeGuide, t('homeGuide', lang), () => store.saveHomeGuide(!snap.homeGuide), false),
+          ),
+          snap.homeGuide
+            ? h(
+                'div',
+                { className: 'is-settings__fontDrawer' },
+                h(
+                  'div',
+                  { className: 'is-settings__provField' },
+                  h('span', { className: 'is-settings__provLabel' }, t('homeGreetingMode', lang)),
+                  h(
+                    'div',
+                    { className: 'is-settings__seg', role: 'group', 'aria-label': t('homeGreetingMode', lang) },
+                    HOME_GREETING_MODES.map((m) =>
+                      h(
+                        'button',
+                        {
+                          key: m,
+                          type: 'button',
+                          className: 'is-settings__segBtn',
+                          'aria-pressed': snap.homeGreetingMode === m ? 'true' : 'false',
+                          onClick: () => store.saveHomeGreetingMode(m),
+                        },
+                        t('homeGreetingMode.' + m, lang),
+                      ),
+                    ),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'is-settings__provField' },
+                  h('span', { className: 'is-settings__provLabel' }, t('homeScope', lang)),
+                  h(
+                    'div',
+                    { className: 'is-settings__seg', role: 'group', 'aria-label': t('homeScope', lang) },
+                    HOME_SCOPES.map((sc) =>
+                      h(
+                        'button',
+                        {
+                          key: sc,
+                          type: 'button',
+                          className: 'is-settings__segBtn',
+                          'aria-pressed': snap.homeScope === sc ? 'true' : 'false',
+                          onClick: () => store.saveHomeScope(sc),
+                        },
+                        t('homeScope.' + sc, lang),
+                      ),
+                    ),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'is-settings__provField' },
+                  h(
+                    'div',
+                    { className: 'is-settings__rowText' },
+                    h('span', { className: 'is-settings__provLabel' }, t('homeBookFun', lang)),
+                    h('div', { className: 'is-settings__fontHint' }, t('homeBookFunDesc', lang)),
+                  ),
+                  renderSwitch(snap.homeBookFun, t('homeBookFun', lang), () => store.saveHomeBookFun(!snap.homeBookFun), false),
+                ),
+              )
+            : null,
         ),
       ),
       // Group 3: Model Picker & Reasoning Effort Slider (Standalone)

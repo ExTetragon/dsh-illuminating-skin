@@ -21,6 +21,7 @@ const HOST_OUTPUT_PATH = path.join(ROOT, 'lib', 'index.js')
 
 export const SHARED_FILES = [
   'usage-core.js',
+  'home-stats-core.js',
 ]
 
 export const RUNTIME_FILES = [
@@ -48,6 +49,7 @@ export const RUNTIME_FILES = [
   'usage-bridge.js',
   'usage-client.js',
   'context-pulse.js',
+  'home-guide.js',
   'settings-usage.js',
   'settings-page.js',
 ]
@@ -59,6 +61,7 @@ export const HOST_FILES = [
   'usage-config-store.js',
   'usage-credentials.js',
   'usage-store.js',
+  'home-stats.js',
   'index.js',
 ]
 

@@ -80,6 +80,7 @@ export const CSS_FILES = [
   '42-smooth-caret.css',
   '45-model-slider.css',
   '46-context-pulse.css',
+  '48-home-guide.css',
   '50-controls.css',
   '52-settings-page.css',
   '60-peers.css',

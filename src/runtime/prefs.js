@@ -2,6 +2,7 @@
 // Zero React dependency; exposes getSnapshot()/subscribe() compatible with both
 // vanilla DOM controllers and React's useSyncExternalStore.
 import { RETIRED_STORAGE_KEYS } from './constants.js'
+import { HOME_GREETING_MODES, HOME_SCOPES } from '../shared/home-stats-core.js'
 
 export const ENABLED_KEY = 'dsh-illuminating-skin:enabled'
 export const GLOW_KEY = 'dsh-illuminating-skin:glow'
@@ -27,6 +28,11 @@ export const EFFORT_SHOW_OFF_KEY = 'dsh-illuminating-skin:effort-show-off'
 export const EFFORT_SHAKE_KEY = 'dsh-illuminating-skin:effort-shake'
 export const EFFORT_FORCE_TAKEOVER_KEY = 'dsh-illuminating-skin:effort-force-takeover'
 export const MODEL_EFFORT_MAP_KEY = 'dsh-illuminating-skin:model-effort-map'
+export const NICKNAME_KEY = 'dsh-illuminating-skin:nickname'
+export const HOME_GUIDE_KEY = 'dsh-illuminating-skin:home-guide'
+export const HOME_GREETING_MODE_KEY = 'dsh-illuminating-skin:home-greeting'
+export const HOME_SCOPE_KEY = 'dsh-illuminating-skin:home-scope'
+export const HOME_BOOK_FUN_KEY = 'dsh-illuminating-skin:home-book-fun'
 
 export const CARD_STYLES = ['off', 'vellum', 'mist', 'edge']
 export const FONT_PRESETS = ['google-sans', 'host', 'system', 'custom']
@@ -67,6 +73,11 @@ export const DEFAULT_PREFS = Object.freeze({
   effortShake: false,
   effortShowOff: false,
   effortForceTakeover: false,
+  nickname: '',
+  homeGuide: true,
+  homeGreetingMode: 'time',
+  homeScope: 'active',
+  homeBookFun: true,
 })
 
 export const GLOW_RGB_RE = /^\d{1,3},\s?\d{1,3},\s?\d{1,3}$/
@@ -208,6 +219,19 @@ export function normalizeEffortMemory(mode) {
   return EFFORT_MEMORY_MODES.includes(mode) ? mode : DEFAULT_PREFS.effortMemory
 }
 
+export function sanitizeNickname(raw) {
+  if (typeof raw !== 'string') return ''
+  return raw.replace(/[\x00-\x1f\x7f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 32)
+}
+
+export function normalizeHomeGreetingMode(mode) {
+  return HOME_GREETING_MODES.includes(mode) ? mode : DEFAULT_PREFS.homeGreetingMode
+}
+
+export function normalizeHomeScope(scope) {
+  return HOME_SCOPES.includes(scope) ? scope : DEFAULT_PREFS.homeScope
+}
+
 export function glowToHex(rgb) {
   const parts = normalizeGlow(rgb).split(', ')
   return '#' + parts.map((n) => Number(n).toString(16).padStart(2, '0')).join('')
@@ -242,6 +266,11 @@ const SYNCED_KEYS = new Set([
   EFFORT_SHAKE_KEY,
   EFFORT_SHOW_OFF_KEY,
   EFFORT_FORCE_TAKEOVER_KEY,
+  NICKNAME_KEY,
+  HOME_GUIDE_KEY,
+  HOME_GREETING_MODE_KEY,
+  HOME_SCOPE_KEY,
+  HOME_BOOK_FUN_KEY,
 ])
 
 function snapshotsEqual(a, b) {
@@ -268,7 +297,12 @@ function snapshotsEqual(a, b) {
     a.effortMemory === b.effortMemory &&
     a.effortShake === b.effortShake &&
     a.effortShowOff === b.effortShowOff &&
-    a.effortForceTakeover === b.effortForceTakeover
+    a.effortForceTakeover === b.effortForceTakeover &&
+    a.nickname === b.nickname &&
+    a.homeGuide === b.homeGuide &&
+    a.homeGreetingMode === b.homeGreetingMode &&
+    a.homeScope === b.homeScope &&
+    a.homeBookFun === b.homeBookFun
   )
 }
 
@@ -418,6 +452,26 @@ export function createPrefStore(getStorage) {
     return getRaw(EFFORT_FORCE_TAKEOVER_KEY) === 'on'
   }
 
+  function readNickname() {
+    return sanitizeNickname(getRaw(NICKNAME_KEY) ?? '')
+  }
+
+  function readHomeGuide() {
+    return getRaw(HOME_GUIDE_KEY) !== 'off'
+  }
+
+  function readHomeGreetingMode() {
+    return normalizeHomeGreetingMode(getRaw(HOME_GREETING_MODE_KEY))
+  }
+
+  function readHomeScope() {
+    return normalizeHomeScope(getRaw(HOME_SCOPE_KEY))
+  }
+
+  function readHomeBookFun() {
+    return getRaw(HOME_BOOK_FUN_KEY) !== 'off'
+  }
+
   function computeSnapshot() {
     const cardStyle = readCardStyle()
     return Object.freeze({
@@ -442,6 +496,11 @@ export function createPrefStore(getStorage) {
       effortShake: readEffortShake(),
       effortShowOff: readEffortShowOff(),
       effortForceTakeover: readEffortForceTakeover(),
+      nickname: readNickname(),
+      homeGuide: readHomeGuide(),
+      homeGreetingMode: readHomeGreetingMode(),
+      homeScope: readHomeScope(),
+      homeBookFun: readHomeBookFun(),
     })
   }
 
@@ -583,6 +642,31 @@ export function createPrefStore(getStorage) {
     emitIfChanged('effortForceTakeover')
   }
 
+  function saveNickname(value) {
+    setRaw(NICKNAME_KEY, sanitizeNickname(value))
+    emitIfChanged('nickname')
+  }
+
+  function saveHomeGuide(on) {
+    setRaw(HOME_GUIDE_KEY, on ? 'on' : 'off')
+    emitIfChanged('homeGuide')
+  }
+
+  function saveHomeGreetingMode(mode) {
+    setRaw(HOME_GREETING_MODE_KEY, normalizeHomeGreetingMode(mode))
+    emitIfChanged('homeGreetingMode')
+  }
+
+  function saveHomeScope(scope) {
+    setRaw(HOME_SCOPE_KEY, normalizeHomeScope(scope))
+    emitIfChanged('homeScope')
+  }
+
+  function saveHomeBookFun(on) {
+    setRaw(HOME_BOOK_FUN_KEY, on ? 'on' : 'off')
+    emitIfChanged('homeBookFun')
+  }
+
   function resetDefaults() {
     setRaw(ENABLED_KEY, 'on')
     setRaw(GLOW_KEY, DEFAULT_PREFS.glow)
@@ -605,6 +689,11 @@ export function createPrefStore(getStorage) {
     setRaw(EFFORT_SHAKE_KEY, DEFAULT_PREFS.effortShake ? 'on' : 'off')
     setRaw(EFFORT_SHOW_OFF_KEY, DEFAULT_PREFS.effortShowOff ? 'on' : 'off')
     setRaw(EFFORT_FORCE_TAKEOVER_KEY, DEFAULT_PREFS.effortForceTakeover ? 'on' : 'off')
+    setRaw(NICKNAME_KEY, DEFAULT_PREFS.nickname)
+    setRaw(HOME_GUIDE_KEY, DEFAULT_PREFS.homeGuide ? 'on' : 'off')
+    setRaw(HOME_GREETING_MODE_KEY, DEFAULT_PREFS.homeGreetingMode)
+    setRaw(HOME_SCOPE_KEY, DEFAULT_PREFS.homeScope)
+    setRaw(HOME_BOOK_FUN_KEY, DEFAULT_PREFS.homeBookFun ? 'on' : 'off')
     emitIfChanged('reset')
   }
 
@@ -676,6 +765,16 @@ export function createPrefStore(getStorage) {
     saveEffortShowOff,
     readEffortForceTakeover,
     saveEffortForceTakeover,
+    readNickname,
+    saveNickname,
+    readHomeGuide,
+    saveHomeGuide,
+    readHomeGreetingMode,
+    saveHomeGreetingMode,
+    readHomeScope,
+    saveHomeScope,
+    readHomeBookFun,
+    saveHomeBookFun,
     resetDefaults,
     getSnapshot,
     subscribe,

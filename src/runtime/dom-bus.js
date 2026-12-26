@@ -64,6 +64,15 @@ export function classifyMutations(records) {
         dirty.add('composer')
         continue
       }
+      if (attr === 'data-phase' || attr === 'data-content-phase') {
+        dirty.add('composer')
+        dirty.add('shell')
+        continue
+      }
+      if (attr === 'data-signed-out') {
+        dirty.add('shell')
+        continue
+      }
       if (attr === 'data-conversation-session' || attr === 'data-conversation-variant' ||
           attr === 'data-conversation-content' || attr === 'data-sidechat') {
         dirty.add('composer-dock')
@@ -366,6 +375,9 @@ export function createDomBus() {
         'data-conversation-session',
         'data-conversation-variant',
         'data-conversation-content',
+        'data-phase',
+        'data-content-phase',
+        'data-signed-out',
         'data-sidechat',
         'data-sidebar-collapsed',
         'data-rightbar-collapsed',

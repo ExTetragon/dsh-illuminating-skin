@@ -22,6 +22,7 @@ window.__ModuleLoader__.load({
     }
     const React = safeRequire('react')
     const ReactDOM = safeRequire('react-dom')
+    const ReactDOMClient = safeRequire('react-dom/client')
     const UIPrimitives = safeRequire('@deepseek-ai/dsh-client-ui-primitives')
 
     /* __VERSION__ */
@@ -99,6 +100,14 @@ window.__ModuleLoader__.load({
           prefStore: prefs,
           usageStore,
         })
+        const homeGuideCtrl = createHomeGuideController({
+          React,
+          ReactDOM,
+          ReactDOMClient,
+          ctx,
+          bus,
+          prefStore: prefs,
+        })
         const settingsLink = registerSettingsSection({
           React,
           UIPrimitives,
@@ -119,6 +128,8 @@ window.__ModuleLoader__.load({
         ctx.effect(() => () => offModelPicker(), 'illuminating-skin: model picker')
         const offContextPulse = contextPulseCtrl.mount()
         ctx.effect(() => () => offContextPulse(), 'illuminating-skin: context pulse')
+        const offHomeGuide = homeGuideCtrl.mount()
+        ctx.effect(() => () => offHomeGuide(), 'illuminating-skin: home guide')
         bus.syncShellAttrs()
       },
     }
