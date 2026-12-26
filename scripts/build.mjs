@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Zero-dependency ESM builder: compiles src/css/* + src/runtime/* into lib/client.js.
+// Zero-dependency ESM builder:
+//  - compiles src/css/* + src/shared/* + src/runtime/* into lib/client.js
+//  - compiles src/shared/* + src/host/* into lib/index.js
 // Usage: node scripts/build.mjs [--check]
 
 import fs from 'node:fs'
@@ -10,9 +12,16 @@ import { CSS_FILES, CSS_TOKENS } from '../src/css/tokens.mjs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
 const CSS_DIR = path.join(ROOT, 'src', 'css')
+const SHARED_DIR = path.join(ROOT, 'src', 'shared')
 const RUNTIME_DIR = path.join(ROOT, 'src', 'runtime')
+const HOST_DIR = path.join(ROOT, 'src', 'host')
 const TEMPLATE_PATH = path.join(ROOT, 'src', 'client.template.js')
-const OUTPUT_PATH = path.join(ROOT, 'lib', 'client.js')
+const CLIENT_OUTPUT_PATH = path.join(ROOT, 'lib', 'client.js')
+const HOST_OUTPUT_PATH = path.join(ROOT, 'lib', 'index.js')
+
+export const SHARED_FILES = [
+  'usage-core.js',
+]
 
 export const RUNTIME_FILES = [
   'constants.js',
@@ -34,7 +43,21 @@ export const RUNTIME_FILES = [
   'effort-engine.js',
   'model-directory.js',
   'model-picker.js',
+  'usage-bridge.js',
+  'usage-client.js',
+  'context-pulse.js',
+  'settings-usage.js',
   'settings-page.js',
+]
+
+export const HOST_FILES = [
+  'usage-sources.js',
+  'source-antigravity.js',
+  'source-ccswitch.js',
+  'usage-config-store.js',
+  'usage-credentials.js',
+  'usage-store.js',
+  'index.js',
 ]
 
 // String-aware CSS block comment stripper (preserves strings/URLs untouched).
@@ -89,32 +112,68 @@ export function buildCss() {
     const raw = fs.readFileSync(full, 'utf8')
     const noComments = stripCssComments(raw)
     const expanded = expandCssTokens(noComments)
-    // Remove line breaks inserted for human readability between/inside rules.
     const compact = expanded.replace(/\r?\n/g, '').trim()
     parts.push(compact)
   }
   return parts.join('')
 }
 
-function stripModuleSyntax(code, file) {
-  const lines = code.replace(/\r\n/g, '\n').split('\n')
-  const kept = []
-  for (const line of lines) {
-    if (/^\s*import\s+.+\s+from\s+['"]\.\/[^'"]+['"]\s*;?\s*$/.test(line)) continue
-    if (/^\s*import\s+/.test(line)) {
-      throw new Error('Disallowed external import in ' + file + ': ' + line)
-    }
-    kept.push(line.replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/, ''))
+function stripLocalImportsAndExports(code, file, options = {}) {
+  const normalized = code.replace(/\r\n/g, '\n')
+  const nodeImports = options.nodeImports || null
+  const keepExports = options.keepExports === true
+
+  // Match top-level static import declarations (single-line or multi-line).
+  let body = normalized.replace(
+    /^import\s+([\s\S]*?)\s+from\s+['"]([^'"]+)['"]\s*;?\s*$/gm,
+    (full, clause, specifier) => {
+      if (specifier.startsWith('./') || specifier.startsWith('../shared/')) {
+        return ''
+      }
+      if (nodeImports && specifier.startsWith('node:')) {
+        const entry = nodeImports.get(specifier) || { defaultName: null, named: new Set() }
+        const trimmed = clause.trim()
+        if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+          const inner = trimmed.slice(1, -1)
+          for (const part of inner.split(',')) {
+            const clean = part.trim()
+            if (clean) entry.named.add(clean)
+          }
+        } else if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(trimmed)) {
+          if (entry.defaultName && entry.defaultName !== trimmed) {
+            throw new Error('Conflicting default import for ' + specifier + ' in ' + file)
+          }
+          entry.defaultName = trimmed
+        } else {
+          throw new Error('Unsupported node import clause in ' + file + ': ' + full)
+        }
+        nodeImports.set(specifier, entry)
+        return ''
+      }
+      throw new Error('Disallowed external import in ' + file + ': ' + full)
+    },
+  )
+
+  if (!keepExports) {
+    // Strip re-export blocks (`export { a, b }`) inside concatenated bundles.
+    body = body.replace(/^export\s*\{[\s\S]*?\}\s*;?\s*$/gm, '')
+    // Strip leading `export ` keyword from declarations.
+    body = body.replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/gm, '')
   }
-  return kept.join('\n').trim()
+
+  return body.trim()
 }
 
 export function buildRuntime() {
   const chunks = []
+  for (const file of SHARED_FILES) {
+    const raw = fs.readFileSync(path.join(SHARED_DIR, file), 'utf8')
+    const body = stripLocalImportsAndExports(raw, 'shared/' + file)
+    chunks.push('// --- src/shared/' + file + ' ---\n' + body)
+  }
   for (const file of RUNTIME_FILES) {
-    const full = path.join(RUNTIME_DIR, file)
-    const raw = fs.readFileSync(full, 'utf8')
-    const body = stripModuleSyntax(raw, file)
+    const raw = fs.readFileSync(path.join(RUNTIME_DIR, file), 'utf8')
+    const body = stripLocalImportsAndExports(raw, 'runtime/' + file)
     chunks.push('// --- src/runtime/' + file + ' ---\n' + body)
   }
   return chunks.join('\n\n')
@@ -134,25 +193,72 @@ export function buildClientSource() {
   const versionDecl = 'const PLUGIN_VERSION = ' + JSON.stringify(version)
   const cssDecl = 'const CSS = ' + JSON.stringify(css)
   const output = template
-    .replace('    /* __VERSION__ */', indentBlock(versionDecl, 4))
-    .replace('    /* __CSS__ */', indentBlock(cssDecl, 4))
-    .replace('    /* __RUNTIME__ */', indentBlock(runtime, 4))
+    .replace('    /* __VERSION__ */', () => indentBlock(versionDecl, 4))
+    .replace('    /* __CSS__ */', () => indentBlock(cssDecl, 4))
+    .replace('    /* __RUNTIME__ */', () => indentBlock(runtime, 4))
   return { output, css, version }
+}
+
+export function buildHostSource() {
+  const nodeImports = new Map()
+  const chunks = []
+  for (const file of SHARED_FILES) {
+    const raw = fs.readFileSync(path.join(SHARED_DIR, file), 'utf8')
+    const body = stripLocalImportsAndExports(raw, 'shared/' + file, { nodeImports, keepExports: false })
+    chunks.push('// --- src/shared/' + file + ' ---\n' + body)
+  }
+  for (const file of HOST_FILES) {
+    const raw = fs.readFileSync(path.join(HOST_DIR, file), 'utf8')
+    const keepExports = file === 'index.js'
+    const body = stripLocalImportsAndExports(raw, 'host/' + file, { nodeImports, keepExports })
+    chunks.push('// --- src/host/' + file + ' ---\n' + body)
+  }
+
+  const importLines = []
+  for (const specifier of [...nodeImports.keys()].sort()) {
+    const entry = nodeImports.get(specifier)
+    const parts = []
+    if (entry.defaultName) parts.push(entry.defaultName)
+    if (entry.named.size > 0) parts.push('{ ' + [...entry.named].sort().join(', ') + ' }')
+    importLines.push('import ' + parts.join(', ') + " from '" + specifier + "'")
+  }
+
+  const header = [
+    '// dsh-illuminating-skin — HOST half.',
+    '// GENERATED FILE — built from src/shared/* + src/host/* via `npm run build` (`scripts/build.mjs`).',
+    '// Do not edit lib/index.js directly; edit src/ and rebuild.',
+    '',
+    ...importLines,
+    '',
+  ].join('\n')
+
+  return { output: header + chunks.join('\n\n') + '\n' }
 }
 
 const isMain = process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 if (isMain) {
   const checkOnly = process.argv.includes('--check')
-  const { output, css } = buildClientSource()
+  const { output: clientOutput, css } = buildClientSource()
+  const { output: hostOutput } = buildHostSource()
   if (checkOnly) {
-    const existing = fs.existsSync(OUTPUT_PATH) ? fs.readFileSync(OUTPUT_PATH, 'utf8').replace(/\r\n/g, '\n') : ''
-    if (existing !== output) {
+    const existingClient = fs.existsSync(CLIENT_OUTPUT_PATH) ? fs.readFileSync(CLIENT_OUTPUT_PATH, 'utf8').replace(/\r\n/g, '\n') : ''
+    const existingHost = fs.existsSync(HOST_OUTPUT_PATH) ? fs.readFileSync(HOST_OUTPUT_PATH, 'utf8').replace(/\r\n/g, '\n') : ''
+    let ok = true
+    if (existingClient !== clientOutput) {
       console.error('[build --check] lib/client.js is out of date with src/. Run `npm run build`.')
-      process.exit(1)
+      ok = false
     }
-    console.log(`[build --check] OK (lib/client.js matches src/, CSS ${Buffer.byteLength(css, 'utf8')} B)`)
+    if (existingHost !== hostOutput) {
+      console.error('[build --check] lib/index.js is out of date with src/. Run `npm run build`.')
+      ok = false
+    }
+    if (!ok) process.exit(1)
+    console.log(`[build --check] OK (lib/client.js + lib/index.js match src/, CSS ${Buffer.byteLength(css, 'utf8')} B)`)
   } else {
-    fs.writeFileSync(OUTPUT_PATH, output, 'utf8')
-    console.log(`[build] wrote lib/client.js (${Buffer.byteLength(output, 'utf8')} B, CSS ${Buffer.byteLength(css, 'utf8')} B)`)
+    fs.writeFileSync(CLIENT_OUTPUT_PATH, clientOutput, 'utf8')
+    fs.writeFileSync(HOST_OUTPUT_PATH, hostOutput, 'utf8')
+    console.log(
+      `[build] wrote lib/client.js (${Buffer.byteLength(clientOutput, 'utf8')} B, CSS ${Buffer.byteLength(css, 'utf8')} B) + lib/index.js (${Buffer.byteLength(hostOutput, 'utf8')} B)`,
+    )
   }
 }

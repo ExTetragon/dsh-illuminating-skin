@@ -2,6 +2,35 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.6.2] - 2026-12-26
+
+新增融合上下文窗口与完全独立的账户余额/配额监控子系统（零第三方插件与 npm 运行时依赖，覆盖 10 类主流数据源），同步精简设置页分组与交互层级，并修复 Cordis 4 严格代理下的 Host 计时器初始化问题。
+
+### 新增
+
+- **独立 Host 端余额与配额抓取引擎**（`src/host/*`、`src/shared/usage-core.js`）：
+  - 基于 DSH 原生 `connection.fetch.register` 与 `connection.rpc.call('/api', 'illuminating-usage/*')` 实现零外部依赖的 Host↔Client 通讯，彻底脱离对 `dsh-usage-state` 的运行时依赖；配置采用原子写盘持久化至 `$DSH_HOME/state/illuminating-skin/usage-config.json`（目录 `0o700` / 文件 `0o600`），所有密钥与 Token 仅留存于 Host 进程内并对错误消息自动脱敏。
+  - 开箱内置 10 类数据源适配器：**DeepSeek**（官方 API 余额与登录账号双模式）、**OpenCode Zen Go**、**Antigravity**（本机 `agy usage --json` 与旧版回退，支持多配额池拆分与 AI Credits）、**CCSwitch**（Claude Code 本地只读 SQLite WAL 快照与 null-prototype `node:vm` 安全沙箱）、**OpenAI Codex**（OAuth，自动桥接 `dsh-codex-subscription` 订阅额度）、**Z.ai / 智谱**、**Kimi**、**MiniMax**、**RouterHub** 与 **Sub2API**。
+  - 内置请求去重、轮次结束合并刷新、失败保留最近有效快照与最小请求间隔保护（1 分钟预设下自动下调至 45 秒节流，避免网络延迟或计时抖动跳过相邻周期）。
+- **融合上下文与余额弹出窗口**：
+  - 将当前会话上下文窗口用量（已用占比、压缩次数、进度条与「查看构成」展开详情）与当前模型所属渠道的实时余额、配额进度条、重置倒计时与多池摘要融合至输入框上下文占用环的统一磨砂浮层中，支持一键手动刷新与高/中/低额度警示胶囊。
+  - 拆分外层触发器与展开弹窗组件，弹窗闭合态与流式输出期间零多余重绘，并在 DS-Bot 群聊上下文下按需静默隐藏。
+- **设置页「账户余额与配额监控」分区**（`src/runtime/settings-usage.js`）：
+  - 提供单一总开关「启用账户余额与配额监控」（关闭即停止全部后台轮询并即时恢复 DSH 原生上下文弹窗）、显示剩余/已用百分比切换、自动刷新间隔预设（`1 分钟 / 5 分钟 / 30 分钟 / 仅手动`，默认 `5 分钟`）与预警/告急双阈值（默认 `80% / 95%`）。
+  - 提供默认折叠的「渠道详细设置」子面板（折叠行展示 `{ready} / {total} 已就绪` 汇总徽章），展开可查看各渠道只读凭据来源及单独覆盖查询模式、数据源、API 地址、环境变量名、CCSwitch 配置或 `agy` 可执行文件路径；底部附上次同步时间与「立即刷新」按钮。
+- **双端零依赖构建与单元测试扩充**：
+  - `scripts/build.mjs` 升级为同步编译自包含的 `lib/client.js` 与 `lib/index.js`（自动去重合并 `node:*` 导入），`npm run check` 纳入 `lib/index.js` 语法校验。
+  - 新增 `test/usage-bridge.test.mjs` 与 `test/usage-host.test.mjs`（含 Cordis 4 严格 Proxy 回归护栏），测试总量扩充至 48 项。
+
+### 优化
+
+- **设置页分组与文案精简**：将设置页前三组标题精简为「外观」「布局」「输入框」；将上下文弹窗开关与余额监控开关合并为单一总开关，避免重复控制；渠道明细默认折叠以保持设置页首屏紧凑；清理文档与界面文案，统一原生中性表述。
+
+### 修复
+
+- **Cordis 4 严格代理下 Host 初始化失败导致前端报「网络请求失败」**：修复 Host 侧未注入 `timer` 服务时直接探测 `ctx.interval` 触发 `cannot get property "timer" without inject` 进而中断 RPC 路由注册的问题，改用原生 `setTimeout` / `setInterval`（`.unref()` 并在 `ctx.effect` 清理阶段释放），并补充单元测试防止回归。
+- **`dsh.client.immediately` 抢先挂载时的连接自动恢复**：客户端存储补充 `ctx.inject(['connection'])` 延迟订阅，在上下文组件早于连接服务完成挂载时自动等待并重试首屏同步。
+
 ## [0.6.1] - 2026-12-26
 
 新增独立模式融合模型选择器与物理推理滑条、全局轻量渲染优化与最高档振动独立开关；对齐 DSH 宿主异步提交模型以彻底消除切档闪锁与合成抖动；修复窗口最大化后画面停留在旧尺寸的问题，并大幅精简运行时观察器、门禁与测试体系。

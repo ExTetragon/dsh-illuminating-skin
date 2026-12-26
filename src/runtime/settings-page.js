@@ -6,6 +6,7 @@ import { DSW_ICONS } from './icons.js'
 import { t } from './i18n.js'
 import { detectMode, detectYieldReason } from './mode-detector.js'
 import { EFFORT_MEMORY_MODES, EFFORT_MOTIONS, EFFORT_THEMES, EFFORT_TICK_MODES, GLOW_PRESETS, STATS_MODES, glowToHex, hexToGlow, prefs } from './prefs.js'
+import { createUsageSettingsGroup } from './settings-usage.js'
 import { detectSurface } from './surface.js'
 
 const SETTINGS_MODAL_SEL = '[data-shortcut-modal="settings"]'
@@ -129,9 +130,10 @@ export function createSettingsNavigator() {
   return { open, dispose: cancelPending }
 }
 
-export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, sessionBridge, modelPickerCtrl, pluginVersion }) {
+export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, sessionBridge, modelPickerCtrl, usageStore, pluginVersion }) {
   const h = React.createElement
   const store = prefStore || prefs
+  const UsageSettingsGroup = createUsageSettingsGroup({ React })
 
   function IlluminatingSectionIcon() {
     if (UIPrimitives && typeof UIPrimitives.IconSparkleRegular === 'function') {
@@ -688,6 +690,8 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
           ),
         ),
       ),
+      // Group 5: Account Balance & Quota Monitoring (Standalone Host+Client)
+      usageStore ? h(UsageSettingsGroup, { usageStore, lang, renderSwitch }) : null,
       // Footer: reset defaults with inline confirmation
       h(
         'div',
@@ -735,7 +739,7 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
   return { IlluminatingSettingsPage, IlluminatingSectionIcon }
 }
 
-export function registerSettingsSection({ React, UIPrimitives, ctx, prefStore, sessionBridge, modelPickerCtrl, pluginVersion }) {
+export function registerSettingsSection({ React, UIPrimitives, ctx, prefStore, sessionBridge, modelPickerCtrl, usageStore, pluginVersion }) {
   const nav = createSettingsNavigator()
   const statusListeners = new Set()
   let registered = false
@@ -773,6 +777,7 @@ export function registerSettingsSection({ React, UIPrimitives, ctx, prefStore, s
     prefStore,
     sessionBridge,
     modelPickerCtrl,
+    usageStore,
     pluginVersion,
   })
 

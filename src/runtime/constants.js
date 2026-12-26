@@ -21,4 +21,5 @@ export const RETIRED_STORAGE_KEYS = [
   'dsh-illuminating-skin:search-art',
   'dsh-illuminating-skin:effort-wheel',
   'dsh-illuminating-skin:effort-seat-ring',
+  'dsh-illuminating-skin:context-pulse',
 ]

@@ -54,6 +54,7 @@ describe('prefs persistence & fallback', () => {
       ['dsh-illuminating-skin:search-art', 'legacy'],
       ['dsh-illuminating-skin:effort-wheel', 'on'],
       ['dsh-illuminating-skin:effort-seat-ring', 'on'],
+      ['dsh-illuminating-skin:context-pulse', 'off'],
     ])
     const store = createPrefStore(() => ({
       getItem: (k) => (map.has(k) ? map.get(k) : null),
@@ -75,6 +76,7 @@ describe('prefs persistence & fallback', () => {
     assert.equal(map.has('dsh-illuminating-skin:search-art'), false)
     assert.equal(map.has('dsh-illuminating-skin:effort-wheel'), false)
     assert.equal(map.has('dsh-illuminating-skin:effort-seat-ring'), false)
+    assert.equal(map.has('dsh-illuminating-skin:context-pulse'), false)
   })
 
   it('falls back cleanly to session memory when localStorage throws', () => {

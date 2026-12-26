@@ -306,10 +306,16 @@ export function mountComposerDock(bus, sessionBridge) {
     state.source = !owner || !items.length ? null
       : statsMode === 'full' ? 'host'
       : usedProjection ? (usedDom ? 'mixed' : 'live') : 'dom'
-    // Include context meter button if present
+    // Include context meter button if present (prefer our custom trigger when enhanced)
+    const contextEnhanced = dock.hasAttribute('data-is-context-enhanced')
     for (const btn of dock.querySelectorAll('button')) {
       if (btn.closest('[data-composer-stat]') !== null) continue
-      if (btn.querySelector('svg circle[class*="_fill"]') === null) continue
+      const isPulseBtn = btn.getAttribute('data-is-context-trigger') === '1'
+      if (contextEnhanced) {
+        if (!isPulseBtn) continue
+      } else {
+        if (isPulseBtn || btn.querySelector('svg circle[class*="_fill"]') === null) continue
+      }
       const span = btn.querySelector('span')
       const txt = span !== null ? (span.textContent || '').trim() : ''
       items.push({ kind: 'context', text: txt })

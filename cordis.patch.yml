@@ -1,7 +1,8 @@
 # dsh-illuminating-skin bundle layer — registers the HOST half into a profile.
 #
-# The host half is intentionally inert (no route, no tool, no service): all the
-# work happens in the browser half, which appends a single <style> element.
+# The host half (`lib/index.js`, `inject = []`) registers the zero-dependency
+# `/api/illuminating-usage/*` RPC service for built-in account balance & quota
+# monitoring (all credentials stay strictly inside the Host process).
 #
 # The BROWSER half needs no row here: the module loader auto-discovers it from
 # package.json `exports["./client"]` + `dsh.client`.

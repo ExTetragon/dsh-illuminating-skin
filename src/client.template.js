@@ -79,12 +79,23 @@ window.__ModuleLoader__.load({
         ctx.effect(() => mountWeightMap(bus), 'illuminating-skin: weight map')
 
         const caretCtrl = createSmoothCaretController(bus)
+        const usageStore = createUsageClientStore(ctx)
+        ctx.effect(() => () => usageStore.dispose(), 'illuminating-skin: usage client store')
+
         const modelPickerCtrl = createModelPickerController({
           React,
           ReactDOM,
           ctx,
           bus,
           prefStore: prefs,
+        })
+        const contextPulseCtrl = createContextPulseController({
+          React,
+          ReactDOM,
+          ctx,
+          bus,
+          prefStore: prefs,
+          usageStore,
         })
         const settingsLink = registerSettingsSection({
           React,
@@ -93,6 +104,7 @@ window.__ModuleLoader__.load({
           prefStore: prefs,
           sessionBridge,
           modelPickerCtrl,
+          usageStore,
           pluginVersion: PLUGIN_VERSION,
         })
         ctx.effect(() => () => settingsLink.dispose(), 'illuminating-skin: settings link')
@@ -103,6 +115,8 @@ window.__ModuleLoader__.load({
         ctx.effect(() => caretCtrl.mount(), 'illuminating-skin: smooth caret')
         const offModelPicker = modelPickerCtrl.mount()
         ctx.effect(() => () => offModelPicker(), 'illuminating-skin: model picker')
+        const offContextPulse = contextPulseCtrl.mount()
+        ctx.effect(() => () => offContextPulse(), 'illuminating-skin: context pulse')
         bus.syncShellAttrs()
       },
     }
