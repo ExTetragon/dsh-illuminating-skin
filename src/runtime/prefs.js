@@ -6,14 +6,28 @@ import { RETIRED_STORAGE_KEYS } from './constants.js'
 export const ENABLED_KEY = 'dsh-illuminating-skin:enabled'
 export const GLOW_KEY = 'dsh-illuminating-skin:glow'
 export const CARD_GLASS_KEY = 'dsh-illuminating-skin:card-glass'
+export const LIGHT_RENDER_KEY = 'dsh-illuminating-skin:light-render'
 export const BAND_OFF_KEY = 'dsh-illuminating-skin:layout:header-band'
 export const WEIGHT_MAP_KEY = 'dsh-illuminating-skin:weight-map'
 export const SMOOTH_CARET_KEY = 'dsh-illuminating-skin:smooth-caret'
 export const STATS_MODE_KEY = 'dsh-illuminating-skin:stats-mode'
 export const BRAND_ART_KEY = 'dsh-illuminating-skin:brand-art'
 export const BOT_TOOLS_KEY = 'dsh-illuminating-skin:bot-tools'
+export const MODEL_PICKER_KEY = 'dsh-illuminating-skin:model-picker'
+export const EFFORT_THEME_KEY = 'dsh-illuminating-skin:effort-theme'
+export const EFFORT_MOTION_KEY = 'dsh-illuminating-skin:effort-motion'
+export const EFFORT_TICKS_KEY = 'dsh-illuminating-skin:effort-ticks'
+export const EFFORT_MEMORY_KEY = 'dsh-illuminating-skin:effort-memory'
+export const EFFORT_SHOW_OFF_KEY = 'dsh-illuminating-skin:effort-show-off'
+export const EFFORT_SHAKE_KEY = 'dsh-illuminating-skin:effort-shake'
+export const EFFORT_FORCE_TAKEOVER_KEY = 'dsh-illuminating-skin:effort-force-takeover'
+export const MODEL_EFFORT_MAP_KEY = 'dsh-illuminating-skin:model-effort-map'
 
 export const STATS_MODES = ['concise', 'icons', 'full']
+export const EFFORT_THEMES = ['auto', 'glow', 'codex']
+export const EFFORT_MOTIONS = ['full', 'fast', 'quick']
+export const EFFORT_TICK_MODES = ['highlight', 'dim', 'hidden']
+export const EFFORT_MEMORY_MODES = ['per-model', 'carry', 'default']
 
 export const GLOW_PRESETS = [
   { id: 'indigo', rgb: '72, 100, 193', labelKey: 'preset.indigo' },
@@ -28,10 +42,19 @@ export const DEFAULT_PREFS = Object.freeze({
   enabled: true,
   glow: GLOW_PRESETS[0].rgb,
   cardGlass: false,
+  lightRender: false,
   headerBand: true,
   weightMap: true,
   smoothCaret: true,
   statsMode: 'concise',
+  modelPicker: true,
+  effortTheme: 'auto',
+  effortMotion: 'full',
+  effortTicks: 'highlight',
+  effortMemory: 'per-model',
+  effortShake: true,
+  effortShowOff: false,
+  effortForceTakeover: false,
 })
 
 export const GLOW_RGB_RE = /^\d{1,3},\s?\d{1,3},\s?\d{1,3}$/
@@ -46,6 +69,22 @@ export function normalizeGlow(rgb) {
 
 export function normalizeStatsMode(mode) {
   return STATS_MODES.includes(mode) ? mode : DEFAULT_PREFS.statsMode
+}
+
+export function normalizeEffortTheme(theme) {
+  return EFFORT_THEMES.includes(theme) ? theme : DEFAULT_PREFS.effortTheme
+}
+
+export function normalizeEffortMotion(motion) {
+  return EFFORT_MOTIONS.includes(motion) ? motion : DEFAULT_PREFS.effortMotion
+}
+
+export function normalizeEffortTicks(ticks) {
+  return EFFORT_TICK_MODES.includes(ticks) ? ticks : DEFAULT_PREFS.effortTicks
+}
+
+export function normalizeEffortMemory(mode) {
+  return EFFORT_MEMORY_MODES.includes(mode) ? mode : DEFAULT_PREFS.effortMemory
 }
 
 export function glowToHex(rgb) {
@@ -64,10 +103,19 @@ const SYNCED_KEYS = new Set([
   ENABLED_KEY,
   GLOW_KEY,
   CARD_GLASS_KEY,
+  LIGHT_RENDER_KEY,
   BAND_OFF_KEY,
   WEIGHT_MAP_KEY,
   SMOOTH_CARET_KEY,
   STATS_MODE_KEY,
+  MODEL_PICKER_KEY,
+  EFFORT_THEME_KEY,
+  EFFORT_MOTION_KEY,
+  EFFORT_TICKS_KEY,
+  EFFORT_MEMORY_KEY,
+  EFFORT_SHAKE_KEY,
+  EFFORT_SHOW_OFF_KEY,
+  EFFORT_FORCE_TAKEOVER_KEY,
 ])
 
 function snapshotsEqual(a, b) {
@@ -77,10 +125,19 @@ function snapshotsEqual(a, b) {
     a.enabled === b.enabled &&
     a.glow === b.glow &&
     a.cardGlass === b.cardGlass &&
+    a.lightRender === b.lightRender &&
     a.headerBand === b.headerBand &&
     a.weightMap === b.weightMap &&
     a.smoothCaret === b.smoothCaret &&
-    a.statsMode === b.statsMode
+    a.statsMode === b.statsMode &&
+    a.modelPicker === b.modelPicker &&
+    a.effortTheme === b.effortTheme &&
+    a.effortMotion === b.effortMotion &&
+    a.effortTicks === b.effortTicks &&
+    a.effortMemory === b.effortMemory &&
+    a.effortShake === b.effortShake &&
+    a.effortShowOff === b.effortShowOff &&
+    a.effortForceTakeover === b.effortForceTakeover
   )
 }
 
@@ -156,6 +213,10 @@ export function createPrefStore(getStorage) {
     return getRaw(CARD_GLASS_KEY) === 'on'
   }
 
+  function readLightRender() {
+    return getRaw(LIGHT_RENDER_KEY) === 'on'
+  }
+
   function readHeaderBand() {
     return getRaw(BAND_OFF_KEY) !== 'off'
   }
@@ -172,15 +233,56 @@ export function createPrefStore(getStorage) {
     return normalizeStatsMode(getRaw(STATS_MODE_KEY))
   }
 
+  function readModelPicker() {
+    return getRaw(MODEL_PICKER_KEY) !== 'off'
+  }
+
+  function readEffortTheme() {
+    return normalizeEffortTheme(getRaw(EFFORT_THEME_KEY))
+  }
+
+  function readEffortMotion() {
+    return normalizeEffortMotion(getRaw(EFFORT_MOTION_KEY))
+  }
+
+  function readEffortTicks() {
+    return normalizeEffortTicks(getRaw(EFFORT_TICKS_KEY))
+  }
+
+  function readEffortMemory() {
+    return normalizeEffortMemory(getRaw(EFFORT_MEMORY_KEY))
+  }
+
+  function readEffortShake() {
+    return getRaw(EFFORT_SHAKE_KEY) !== 'off'
+  }
+
+  function readEffortShowOff() {
+    return getRaw(EFFORT_SHOW_OFF_KEY) === 'on'
+  }
+
+  function readEffortForceTakeover() {
+    return getRaw(EFFORT_FORCE_TAKEOVER_KEY) === 'on'
+  }
+
   function computeSnapshot() {
     return Object.freeze({
       enabled: readEnabled(),
       glow: readGlow(),
       cardGlass: readCardGlass(),
+      lightRender: readLightRender(),
       headerBand: readHeaderBand(),
       weightMap: readWeightMap(),
       smoothCaret: readSmoothCaret(),
       statsMode: readStatsMode(),
+      modelPicker: readModelPicker(),
+      effortTheme: readEffortTheme(),
+      effortMotion: readEffortMotion(),
+      effortTicks: readEffortTicks(),
+      effortMemory: readEffortMemory(),
+      effortShake: readEffortShake(),
+      effortShowOff: readEffortShowOff(),
+      effortForceTakeover: readEffortForceTakeover(),
     })
   }
 
@@ -231,6 +333,11 @@ export function createPrefStore(getStorage) {
     emitIfChanged('cardGlass')
   }
 
+  function saveLightRender(on) {
+    setRaw(LIGHT_RENDER_KEY, on ? 'on' : 'off')
+    emitIfChanged('lightRender')
+  }
+
   function saveHeaderBand(on) {
     setRaw(BAND_OFF_KEY, on ? 'on' : 'off')
     emitIfChanged('headerBand')
@@ -251,14 +358,63 @@ export function createPrefStore(getStorage) {
     emitIfChanged('statsMode')
   }
 
+  function saveModelPicker(on) {
+    setRaw(MODEL_PICKER_KEY, on ? 'on' : 'off')
+    emitIfChanged('modelPicker')
+  }
+
+  function saveEffortTheme(theme) {
+    setRaw(EFFORT_THEME_KEY, normalizeEffortTheme(theme))
+    emitIfChanged('effortTheme')
+  }
+
+  function saveEffortMotion(motion) {
+    setRaw(EFFORT_MOTION_KEY, normalizeEffortMotion(motion))
+    emitIfChanged('effortMotion')
+  }
+
+  function saveEffortTicks(ticks) {
+    setRaw(EFFORT_TICKS_KEY, normalizeEffortTicks(ticks))
+    emitIfChanged('effortTicks')
+  }
+
+  function saveEffortMemory(mode) {
+    setRaw(EFFORT_MEMORY_KEY, normalizeEffortMemory(mode))
+    emitIfChanged('effortMemory')
+  }
+
+  function saveEffortShake(on) {
+    setRaw(EFFORT_SHAKE_KEY, on ? 'on' : 'off')
+    emitIfChanged('effortShake')
+  }
+
+  function saveEffortShowOff(on) {
+    setRaw(EFFORT_SHOW_OFF_KEY, on ? 'on' : 'off')
+    emitIfChanged('effortShowOff')
+  }
+
+  function saveEffortForceTakeover(on) {
+    setRaw(EFFORT_FORCE_TAKEOVER_KEY, on ? 'on' : 'off')
+    emitIfChanged('effortForceTakeover')
+  }
+
   function resetDefaults() {
     setRaw(ENABLED_KEY, 'on')
     setRaw(GLOW_KEY, DEFAULT_PREFS.glow)
     setRaw(CARD_GLASS_KEY, DEFAULT_PREFS.cardGlass ? 'on' : 'off')
+    setRaw(LIGHT_RENDER_KEY, DEFAULT_PREFS.lightRender ? 'on' : 'off')
     setRaw(BAND_OFF_KEY, DEFAULT_PREFS.headerBand ? 'on' : 'off')
     setRaw(WEIGHT_MAP_KEY, DEFAULT_PREFS.weightMap ? 'on' : 'off')
     setRaw(SMOOTH_CARET_KEY, DEFAULT_PREFS.smoothCaret ? 'on' : 'off')
     setRaw(STATS_MODE_KEY, DEFAULT_PREFS.statsMode)
+    setRaw(MODEL_PICKER_KEY, DEFAULT_PREFS.modelPicker ? 'on' : 'off')
+    setRaw(EFFORT_THEME_KEY, DEFAULT_PREFS.effortTheme)
+    setRaw(EFFORT_MOTION_KEY, DEFAULT_PREFS.effortMotion)
+    setRaw(EFFORT_TICKS_KEY, DEFAULT_PREFS.effortTicks)
+    setRaw(EFFORT_MEMORY_KEY, DEFAULT_PREFS.effortMemory)
+    setRaw(EFFORT_SHAKE_KEY, DEFAULT_PREFS.effortShake ? 'on' : 'off')
+    setRaw(EFFORT_SHOW_OFF_KEY, DEFAULT_PREFS.effortShowOff ? 'on' : 'off')
+    setRaw(EFFORT_FORCE_TAKEOVER_KEY, DEFAULT_PREFS.effortForceTakeover ? 'on' : 'off')
     emitIfChanged('reset')
   }
 
@@ -294,6 +450,8 @@ export function createPrefStore(getStorage) {
     saveGlow,
     readCardGlass,
     saveCardGlass,
+    readLightRender,
+    saveLightRender,
     readHeaderBand,
     saveHeaderBand,
     readWeightMap,
@@ -302,6 +460,22 @@ export function createPrefStore(getStorage) {
     saveSmoothCaret,
     readStatsMode,
     saveStatsMode,
+    readModelPicker,
+    saveModelPicker,
+    readEffortTheme,
+    saveEffortTheme,
+    readEffortMotion,
+    saveEffortMotion,
+    readEffortTicks,
+    saveEffortTicks,
+    readEffortMemory,
+    saveEffortMemory,
+    readEffortShake,
+    saveEffortShake,
+    readEffortShowOff,
+    saveEffortShowOff,
+    readEffortForceTakeover,
+    saveEffortForceTakeover,
     resetDefaults,
     getSnapshot,
     subscribe,

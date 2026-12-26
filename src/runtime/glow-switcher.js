@@ -1,5 +1,5 @@
 // Glow switcher runtime: mounts the title-bar appearance trigger & popover menu.
-import { BAND_OFF_ATTR, DISABLED_ATTR, PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
+import { BAND_OFF_ATTR, DISABLED_ATTR, LIGHT_RENDER_ATTR, PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
 import { spriteIconHtml } from './icons.js'
 import { GLOW_PRESETS, glowToHex, hexToGlow, normalizeGlow, prefs } from './prefs.js'
 import { t } from './i18n.js'
@@ -105,6 +105,11 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
     else document.documentElement.setAttribute(BAND_OFF_ATTR, '')
   }
 
+  function applyLightRender(on) {
+    if (on) document.documentElement.setAttribute(LIGHT_RENDER_ATTR, 'on')
+    else document.documentElement.removeAttribute(LIGHT_RENDER_ATTR)
+  }
+
   const themeRow = document.createElement('div')
   themeRow.className = 'is-glow__toggle is-glow__theme'
   const themeLabel = document.createElement('span')
@@ -206,8 +211,6 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
   })
 
   syncLocale()
-  const themeObserver = new MutationObserver(() => { if (!disposed) syncTheme() })
-  themeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
 
   let cardGlassOn = false
 
@@ -338,10 +341,12 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
       document.documentElement.style.removeProperty('--is-glow-rgb')
       document.documentElement.removeAttribute('data-dsh-card-glass')
       document.documentElement.removeAttribute(BAND_OFF_ATTR)
+      document.documentElement.removeAttribute(LIGHT_RENDER_ATTR)
     } else {
       applyGlow(prefs.readGlow(), false)
       applyCardGlass(prefs.readCardGlass(), false)
       applyBand(prefs.readHeaderBand())
+      applyLightRender(prefs.readLightRender())
       place()
     }
   }
@@ -354,25 +359,15 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
     applyBand(prefs.readHeaderBand())
     applyGlow(prefs.readGlow(), false)
     applyCardGlass(prefs.readCardGlass(), false)
+    applyLightRender(prefs.readLightRender())
   }
 
-  let parkedInBot = false
   function place() {
     if (disposed || isYielded()) return
     const host = findGlowHost()
-    if (host === null) return
-    parkedInBot = document.querySelector('.bt-head') !== null
-    if (root.parentNode !== host) {
-      if (host === document.body || (host.nodeType === 1 && host.hasAttribute('data-conversation-header-corner'))) {
-        host.append(root)
-      } else {
-        host.prepend(root)
-      }
-    }
-  }
-  function parkedOnFallback() {
-    if (parkedInBot || root.parentNode === null) return false
-    return root.parentNode === document.body || (root.parentNode.nodeType === 1 && root.parentNode.hasAttribute('data-conversation-header-corner'))
+    if (host === null || root.parentNode === host) return
+    if (host === document.body || host.hasAttribute('data-conversation-header-corner')) host.append(root)
+    else host.prepend(root)
   }
   place()
 
@@ -381,9 +376,7 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
     if (batch && batch.has('lang')) syncLocale()
     applyYieldState()
     if (yieldedState) return
-    if (!root.isConnected) { place(); return }
-    if ((document.querySelector('.bt-head') !== null) !== parkedInBot) { place(); return }
-    if (parkedOnFallback() && findGlowHost() !== root.parentNode) place()
+    place()
   }
 
   const unsub = bus.subscribe(['mode', 'yield', 'header', 'lang'], syncPlacement, 35)
@@ -395,6 +388,7 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
     applyGlow(snap.glow, false)
     applyCardGlass(snap.cardGlass, false)
     applyBand(snap.headerBand)
+    applyLightRender(snap.lightRender)
   })
 
   return () => {
@@ -402,7 +396,6 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
     unsub()
     unsubSettings()
     unsubPrefs()
-    themeObserver.disconnect()
     window.removeEventListener('resize', onMenuResize)
     document.removeEventListener('pointerdown', onPointerDown, true)
     hideTip()
@@ -412,5 +405,6 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
     document.documentElement.style.removeProperty('--is-glow-rgb')
     document.documentElement.removeAttribute('data-dsh-card-glass')
     document.documentElement.removeAttribute(BAND_OFF_ATTR)
+    document.documentElement.removeAttribute(LIGHT_RENDER_ATTR)
   }
 }

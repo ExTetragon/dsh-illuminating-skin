@@ -49,6 +49,14 @@ describe('dom-bus classifyMutations', () => {
     ])
     assert.ok(dirty.has('composer'))
   })
+
+  it('ignores mutations inside own plugin subtrees (preventing self-triggering rAF loops)', () => {
+    const pluginBtn = mockEl({ closestMap: { '[data-dsh-plugin="illuminating-skin"]': {}, '[data-composer-seat]': {} } })
+    const dirty = classifyMutations([
+      { type: 'childList', target: pluginBtn, addedNodes: [{ nodeType: 3, parentElement: pluginBtn }], removedNodes: [] },
+    ])
+    assert.equal(dirty.size, 0)
+  })
 })
 
 describe('dom-bus computeShellState', () => {

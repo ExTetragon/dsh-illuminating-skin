@@ -5,7 +5,7 @@
 import { DSW_ICONS } from './icons.js'
 import { t } from './i18n.js'
 import { detectMode, detectYieldReason } from './mode-detector.js'
-import { GLOW_PRESETS, STATS_MODES, glowToHex, hexToGlow, prefs } from './prefs.js'
+import { EFFORT_MEMORY_MODES, EFFORT_MOTIONS, EFFORT_THEMES, EFFORT_TICK_MODES, GLOW_PRESETS, STATS_MODES, glowToHex, hexToGlow, prefs } from './prefs.js'
 import { detectSurface } from './surface.js'
 
 const SETTINGS_MODAL_SEL = '[data-shortcut-modal="settings"]'
@@ -18,27 +18,10 @@ const ACCOUNT_MENUS = '.bt-account-menu, [role="menu"]:not([data-context-menu])'
 
 export function isSettingsMenuItem(el) {
   if (!el) return false
-  if (typeof el.querySelector === 'function') {
-    if (el.querySelector('use[href="#dsw-icon-settings-outline-regular"]')) return true
-    const labelEl = el.querySelector('.bt-menu-label')
-    if (labelEl !== null) {
-      const labelTxt = (labelEl.textContent || '').replace(/\s+/g, ' ').trim()
-      return ACCOUNT_SETTINGS_LABEL.test(labelTxt)
-    }
-  }
-  let text = ''
-  if (typeof el.cloneNode === 'function') {
-    const clone = el.cloneNode(true)
-    if (typeof clone.querySelectorAll === 'function') {
-      for (const hint of clone.querySelectorAll('.bt-menu-hint, kbd, [class*="shortcut"], [class*="kbd"], [aria-hidden="true"]')) {
-        hint.remove()
-      }
-    }
-    text = (clone.textContent || '').replace(/\s+/g, ' ').trim()
-  } else {
-    text = (el.textContent || '').replace(/\s+/g, ' ').trim()
-  }
-  return ACCOUNT_SETTINGS_LABEL.test(text)
+  if (el.querySelector('use[href="#dsw-icon-settings-outline-regular"]')) return true
+  const labelEl = el.querySelector('.bt-menu-label')
+  const raw = labelEl !== null ? labelEl.textContent : el.textContent
+  return ACCOUNT_SETTINGS_LABEL.test((raw || '').replace(/\s+/g, ' ').trim())
 }
 
 export function createSettingsNavigator() {
@@ -75,20 +58,11 @@ export function createSettingsNavigator() {
       if (sectionObserver !== null) { sectionObserver.disconnect(); sectionObserver = null }
       if (sectionTimer !== 0) { window.clearTimeout(sectionTimer); sectionTimer = 0 }
     }
-    if (typeof MutationObserver === 'function' && document.body) {
-      sectionObserver = new MutationObserver(() => {
-        if (clickNavSection(label)) stopSection()
-      })
-      sectionObserver.observe(document.body, { childList: true, subtree: true })
-    }
-    let tries = 0
-    const poll = () => {
-      sectionTimer = 0
-      if (clickNavSection(label)) { stopSection(); return }
-      if (++tries < 20) sectionTimer = window.setTimeout(poll, 60)
-      else stopSection()
-    }
-    sectionTimer = window.setTimeout(poll, 40)
+    sectionObserver = new MutationObserver(() => {
+      if (clickNavSection(label)) stopSection()
+    })
+    sectionObserver.observe(document.body, { childList: true, subtree: true })
+    sectionTimer = window.setTimeout(stopSection, 1200)
   }
 
   function findAccountSettingsItem(trigger, existing, alreadyOpen) {
@@ -155,19 +129,7 @@ export function createSettingsNavigator() {
   return { open, dispose: cancelPending }
 }
 
-function useExternalStoreCompat(React, subscribe, getSnapshot) {
-  if (typeof React.useSyncExternalStore === 'function') {
-    return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-  }
-  const [val, setVal] = React.useState(getSnapshot)
-  React.useEffect(() => {
-    setVal(getSnapshot())
-    return subscribe(() => setVal(getSnapshot()))
-  }, [subscribe, getSnapshot])
-  return val
-}
-
-export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, sessionBridge, caretCtrl, pluginVersion }) {
+export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, sessionBridge, modelPickerCtrl, pluginVersion }) {
   const h = React.createElement
   const store = prefStore || prefs
 
@@ -195,20 +157,20 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
   }
 
   function IlluminatingSettingsPage() {
-    const snap = useExternalStoreCompat(React, store.subscribe, store.getSnapshot)
+    const snap = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
     const dockSource = sessionBridge
-      ? useExternalStoreCompat(React, sessionBridge.subscribeSource, sessionBridge.getSource)
+      ? React.useSyncExternalStore(sessionBridge.subscribeSource, sessionBridge.getSource, sessionBridge.getSource)
       : 'dom'
-    const caretSnap = caretCtrl
-      ? useExternalStoreCompat(React, caretCtrl.subscribeCompat, caretCtrl.getCompatSnapshot)
-      : { status: 'unknown' }
+    const modelPickerSnap = modelPickerCtrl
+      ? React.useSyncExternalStore(modelPickerCtrl.subscribeStatus, modelPickerCtrl.getStatusSnapshot, modelPickerCtrl.getStatusSnapshot)
+      : { status: 'paused', externalDetected: false }
 
     const [themePref, setThemePref] = React.useState(readThemePreference)
     const [langTick, setLangTick] = React.useState(0)
     const [confirmReset, setConfirmReset] = React.useState(false)
 
     React.useEffect(() => {
-      if (caretCtrl && typeof caretCtrl.probeNow === 'function') caretCtrl.probeNow()
+      if (modelPickerCtrl) modelPickerCtrl.probeNow()
     }, [])
 
     React.useEffect(() => {
@@ -280,8 +242,8 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
     const themeChoices = ['light', 'dark', 'system']
     const active = mode === 'standalone' || mode === 'bot'
     const statsSource = !active ? 'paused' : mode === 'bot' || snap.statsMode === 'full' ? 'host' : dockSource
-    const caretStatus = active ? (caretSnap.status || 'unknown') : 'paused'
-    const caretStatusKey = 'caretStatus.' + caretStatus
+    const mpStatus = mode === 'standalone' && snap.enabled && snap.modelPicker ? (modelPickerSnap.status || 'paused') : 'paused'
+    const mpStatusKey = 'modelPickerStatus.' + mpStatus
     const surfaceKey = 'surface.' + (surfaceInfo.platform || 'desktop')
 
     return h(
@@ -443,6 +405,18 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
             ),
             renderSwitch(snap.cardGlass, t('cardGlassAria', lang), () => store.saveCardGlass(!snap.cardGlass), false),
           ),
+          // Global lightweight rendering row
+          h(
+            'div',
+            { className: 'is-settings__row' },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('lightRender', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('lightRenderDesc', lang)),
+            ),
+            renderSwitch(snap.lightRender, t('lightRender', lang), () => store.saveLightRender(!snap.lightRender), false),
+          ),
         ),
       ),
       // Group 2: Layout & Typography
@@ -499,14 +473,7 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
             h(
               'div',
               { className: 'is-settings__rowText' },
-              h(
-                'div',
-                { className: 'is-settings__rowTitle' },
-                t('smoothCaret', lang),
-                snap.smoothCaret
-                  ? h('span', { className: 'is-settings__chip', 'data-state': caretStatus }, t(caretStatusKey, lang))
-                  : null,
-              ),
+              h('div', { className: 'is-settings__rowTitle' }, t('smoothCaret', lang)),
               h('div', { className: 'is-settings__rowDesc' }, t('smoothCaretDesc', lang)),
             ),
             renderSwitch(snap.smoothCaret, t('smoothCaret', lang), () => store.saveSmoothCaret(!snap.smoothCaret), false),
@@ -537,6 +504,187 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+      // Group 4: Model Picker & Reasoning Effort Slider (Standalone)
+      h(
+        'div',
+        { className: 'is-settings__group' },
+        h('div', { className: 'is-settings__groupHead' }, t('groupModelSlider', lang)),
+        modelPickerSnap.externalDetected && !snap.effortForceTakeover
+          ? h(
+              'div',
+              { className: 'is-settings__banner', role: 'status' },
+              h('div', { className: 'is-settings__bannerTitle' }, t('coexistSliderTitle', lang)),
+              h('div', { className: 'is-settings__bannerBody' }, t('coexistSliderBody', lang)),
+            )
+          : null,
+        h(
+          'div',
+          { className: 'is-settings__card' },
+          h(
+            'div',
+            { className: 'is-settings__row' },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h(
+                'div',
+                { className: 'is-settings__rowTitle' },
+                t('modelPicker', lang),
+                h('span', { className: 'is-settings__chip', 'data-state': mpStatus === 'coexist-yielded' ? 'yielded' : mpStatus }, t(mpStatusKey, lang)),
+              ),
+              h('div', { className: 'is-settings__rowDesc' }, t('modelPickerDesc', lang)),
+            ),
+            renderSwitch(snap.modelPicker, t('modelPicker', lang), () => store.saveModelPicker(!snap.modelPicker), false),
+          ),
+          modelPickerSnap.externalDetected
+            ? h(
+                'div',
+                { className: 'is-settings__row' },
+                h(
+                  'div',
+                  { className: 'is-settings__rowText' },
+                  h('div', { className: 'is-settings__rowTitle' }, t('effortForceTakeover', lang)),
+                  h('div', { className: 'is-settings__rowDesc' }, t('effortForceTakeoverDesc', lang)),
+                ),
+                renderSwitch(snap.effortForceTakeover, t('effortForceTakeover', lang), () => store.saveEffortForceTakeover(!snap.effortForceTakeover), !snap.modelPicker),
+              )
+            : null,
+          h(
+            'div',
+            { className: 'is-settings__row', 'data-muted': !snap.modelPicker ? 'true' : undefined },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('effortTheme', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('effortThemeDesc', lang)),
+            ),
+            h(
+              'div',
+              { className: 'is-settings__seg', role: 'group', 'aria-label': t('effortTheme', lang) },
+              EFFORT_THEMES.map((choice) =>
+                h(
+                  'button',
+                  {
+                    key: choice,
+                    type: 'button',
+                    className: 'is-settings__segBtn',
+                    disabled: !snap.modelPicker,
+                    'aria-pressed': snap.effortTheme === choice ? 'true' : 'false',
+                    onClick: () => store.saveEffortTheme(choice),
+                  },
+                  t('effortTheme.' + choice, lang),
+                ),
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'is-settings__row', 'data-muted': !snap.modelPicker ? 'true' : undefined },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('effortMotion', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('effortMotionDesc', lang)),
+            ),
+            h(
+              'div',
+              { className: 'is-settings__seg', role: 'group', 'aria-label': t('effortMotion', lang) },
+              EFFORT_MOTIONS.map((choice) =>
+                h(
+                  'button',
+                  {
+                    key: choice,
+                    type: 'button',
+                    className: 'is-settings__segBtn',
+                    disabled: !snap.modelPicker,
+                    'aria-pressed': snap.effortMotion === choice ? 'true' : 'false',
+                    onClick: () => store.saveEffortMotion(choice),
+                  },
+                  t('effortMotion.' + choice, lang),
+                ),
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'is-settings__row', 'data-muted': !snap.modelPicker ? 'true' : undefined },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('effortTicks', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('effortTicksDesc', lang)),
+            ),
+            h(
+              'div',
+              { className: 'is-settings__seg', role: 'group', 'aria-label': t('effortTicks', lang) },
+              EFFORT_TICK_MODES.map((choice) =>
+                h(
+                  'button',
+                  {
+                    key: choice,
+                    type: 'button',
+                    className: 'is-settings__segBtn',
+                    disabled: !snap.modelPicker,
+                    'aria-pressed': snap.effortTicks === choice ? 'true' : 'false',
+                    onClick: () => store.saveEffortTicks(choice),
+                  },
+                  t('effortTicks.' + choice, lang),
+                ),
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'is-settings__row', 'data-muted': !snap.modelPicker ? 'true' : undefined },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('effortMemory', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('effortMemoryDesc', lang)),
+            ),
+            h(
+              'div',
+              { className: 'is-settings__seg', role: 'group', 'aria-label': t('effortMemory', lang) },
+              EFFORT_MEMORY_MODES.map((choice) =>
+                h(
+                  'button',
+                  {
+                    key: choice,
+                    type: 'button',
+                    className: 'is-settings__segBtn',
+                    disabled: !snap.modelPicker,
+                    'aria-pressed': snap.effortMemory === choice ? 'true' : 'false',
+                    onClick: () => store.saveEffortMemory(choice),
+                  },
+                  t('effortMemory.' + choice, lang),
+                ),
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'is-settings__row', 'data-muted': !snap.modelPicker ? 'true' : undefined },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('effortShake', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('effortShakeDesc', lang)),
+            ),
+            renderSwitch(snap.effortShake, t('effortShake', lang), () => store.saveEffortShake(!snap.effortShake), !snap.modelPicker),
+          ),
+          h(
+            'div',
+            { className: 'is-settings__row', 'data-muted': !snap.modelPicker ? 'true' : undefined },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('effortShowOff', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('effortShowOffDesc', lang)),
+            ),
+            renderSwitch(snap.effortShowOff, t('effortShowOff', lang), () => store.saveEffortShowOff(!snap.effortShowOff), !snap.modelPicker),
           ),
         ),
       ),
@@ -587,7 +735,7 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
   return { IlluminatingSettingsPage, IlluminatingSectionIcon }
 }
 
-export function registerSettingsSection({ React, UIPrimitives, ctx, prefStore, sessionBridge, caretCtrl, pluginVersion }) {
+export function registerSettingsSection({ React, UIPrimitives, ctx, prefStore, sessionBridge, modelPickerCtrl, pluginVersion }) {
   const nav = createSettingsNavigator()
   const statusListeners = new Set()
   let registered = false
@@ -624,7 +772,7 @@ export function registerSettingsSection({ React, UIPrimitives, ctx, prefStore, s
     ctx,
     prefStore,
     sessionBridge,
-    caretCtrl,
+    modelPickerCtrl,
     pluginVersion,
   })
 

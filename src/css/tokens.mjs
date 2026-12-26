@@ -66,6 +66,7 @@ export const CSS_FILES = [
   '30-standalone.css',
   '40-composer.css',
   '42-smooth-caret.css',
+  '45-model-slider.css',
   '50-controls.css',
   '52-settings-page.css',
   '60-peers.css',

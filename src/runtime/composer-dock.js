@@ -190,6 +190,7 @@ export function mountComposerDock(bus, sessionBridge) {
     let minL = Infinity
     let maxR = -Infinity
     for (const c of el.children) {
+      if (c.hasAttribute && c.hasAttribute('data-is-mp-native')) continue
       const cr = c.getBoundingClientRect()
       if (cr.width > 0) {
         if (cr.left < minL) minL = cr.left
@@ -477,7 +478,10 @@ export function mountComposerDock(bus, sessionBridge) {
       snap.modelRect = snap.model !== null ? measureBounds(snap.model) : null
       if (snap.modelRect?.width > 0) {
         const state = getCardState(snap.card)
-        const trigger = snap.model.querySelector('button[class*="_trigger"]') || snap.model.querySelector('button')
+        const trigger =
+          snap.model.querySelector('button.is-mp-trigger') ||
+          snap.model.querySelector('button[class*="_trigger"]') ||
+          snap.model.querySelector('button')
         const text = ((trigger || snap.model).textContent || '').replace(/\s+/g, ' ').trim()
         const compact = snap.row.hasAttribute('data-model-compact') || snap.row.hasAttribute(MODEL_COMPACT_ATTR)
         if (state.modelText !== text || state.modelFontGen !== fontGen || state.modelNode !== trigger) {

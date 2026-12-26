@@ -31,6 +31,9 @@ export const RUNTIME_FILES = [
   'brand-menu.js',
   'views-more.js',
   'weight-map.js',
+  'effort-engine.js',
+  'model-directory.js',
+  'model-picker.js',
   'settings-page.js',
 ]
 

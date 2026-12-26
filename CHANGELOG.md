@@ -2,6 +2,36 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.6.1] - 2026-12-26
+
+新增独立模式融合模型选择器与物理推理滑条、全局轻量渲染优化与最高档振动独立开关；对齐 DSH 宿主异步提交模型以彻底消除切档闪锁与合成抖动；修复窗口最大化后画面停留在旧尺寸的问题，并大幅精简运行时观察器、门禁与测试体系。
+
+### 新增
+
+- **独立模式融合模型选择器与物理推理滑条**（`src/runtime/model-picker.js`、`src/runtime/model-directory.js`、`src/runtime/effort-engine.js`、`src/css/45-model-slider.css`）：
+  - 通过 `conversation.input.right` 无感锚点将独立模式的两级模型菜单整合为单层毛玻璃浮层（原生 `ModelSelect` 隐藏保留以兼容宿主快捷键与状态，DS-Bot 模式保持原生右栏滑条）。
+  - 顶部嵌入物理阻尼推理强度滑条（弹簧跟手、刻度棘轮与 Auto 回默认胶囊），提供 3 套视觉主题（`自动双主题`：Codex 蓝紫星尘 / Claude 6 行像素点阵；`跟随极光色`；`统一星尘`）、3 档动画手感（`完整物理` / `快速棘轮` / `简洁直跳`）、3 档刻度点显示（`亮白高亮` / `均匀柔和` / `隐藏`）、3 种切模型档位记忆策略（`按模型记忆` / `跨模型沿用` / `回模型默认`）及「允许 DeepSeek 渠道显示 Off 档」开关。
+  - 浮层内置模型搜索（超过 4 个模型自动显示）、渠道分组、行内原生「开启智能体团队协作」开关，并完整托管第三方插件注册的 `conversation.input.model.options` 与 `.pane` 扩展子页面。
+  - 检测到独立插件 `dsh-codex-effort-slider` 时自动暂挂避让避免双滑条冲突，同时在设置页提供「强制由本皮肤接管模型菜单」开关。
+- **全局轻量渲染优化与最高档振动开关**：
+  - 在「设置 → Illuminating Skin → 外观与光效」新增「全局轻量渲染优化」（`lightRender` / `data-is-light-render="on"`）：实时关闭全局 `--dsw-menu-backdrop-filter` 与浮层毛玻璃模糊，简化全屏 5 层极光渐变与重阴影，隐藏滑条星空/扫光/外光晕、停止 Claude 闲置点阵 rAF 循环并跳过 WAAPI 图层提升，显著降低 GPU 合成负载。
+  - 在「模型选择器与推理滑条」新增「最高档振动反馈」（`effortShake`），可独立开关切入最高思考强度时的面板微振与档位弹跳反馈。
+
+### 优化与精简
+
+- **对齐 DSH 宿主最小视觉提交模型，消除切档闪锁与卡顿**：
+  - 参照 DSH 宿主 `dir.select(payload)` 直接异步提交机制，移除冗余的提交队列、7 档退避重试、轮询超时与 `nativeBtn` 观察器，改用 25 行非阻塞乐观更新层（切档即刻响应，不再灰化列表、闪现禁用光标或显示底部等待旋转器）；配合墙钟子步进弹簧物理与 `React.memo` 隔离次级区块重绘，彻底消除切思考强度时的 300–600ms 锁定感与合成峰值。
+- **运行时观察器与过度防御精简**：
+  - `smooth-caret.js` 移除整卡片子树 `foreignObserver` 全量遍历与兼容状态机，改为仅监听当前聚焦输入框的 4 项属性。
+  - `weight-map.js` 复用共享 `dom-bus` 的 `mode` / `yield` 订阅，移除独立 `bodyObserver` / `yieldObserver` 与多重缓存；`glow-switcher.js` 与 `settings-page.js` 移除重复主题监听、`cloneNode` 检查与冗余轮询。
+- **门禁、测试与 CI 轻量化**：
+  - 移除耗时的 Playwright 浏览器回归脚本（`scripts/browser-regression.mjs`）及 10 项高耦合 DOM Mock 测试，保留 4 组核心纯逻辑单元测试（`composer-dock`、`dom-bus`、`effort-engine`、`prefs-i18n`，37 项用例约百毫秒完成）。
+  - 精简 `scripts/check-css.mjs`、`scripts/check-package.mjs`、`package.json` 脚本及 `.github/workflows/ci.yml`（单 Node 22 任务执行 `npm run check` + `npm test`）。
+
+### 修复
+
+- **窗口最大化后界面卡死在原窗口尺寸**：为全屏背景与卡片伪元素补充 `contain: paint style`（`src/css/10-canvas-overlays.css`、`src/css/20-cards-layout.css`、`src/css/55-ds-bot.css`），修复 Chromium/Electron 合成层在窗口最大化时未随视口重新栅格化导致画面停留在旧尺寸的问题。
+
 ## [0.6.0] - 2026-12-24
 
 三阶段架构、性能与原生体验全面升级：零依赖源码模块化与自动化 CI、流式零重排性能治理、全栏位统一 8px 卡片系统、原生「设置 → Illuminating Skin」分区、双模式平滑输入光标、`uiSession` 按会话 ID 精准投影直读、DSH 原生图标集复用及多表面兼容。

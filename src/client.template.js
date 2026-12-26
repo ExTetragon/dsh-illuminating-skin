@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
       try { return require(id) } catch (error) { return null }
     }
     const React = safeRequire('react')
+    const ReactDOM = safeRequire('react-dom')
     const UIPrimitives = safeRequire('@deepseek-ai/dsh-client-ui-primitives')
 
     /* __VERSION__ */
@@ -75,16 +76,23 @@ window.__ModuleLoader__.load({
         ctx.effect(() => mountViewsMore(ctx, bus), 'illuminating-skin: views more')
         ctx.effect(() => mountBrandMenu(bus), 'illuminating-skin: brand menu')
         ctx.effect(() => mountHeaderBand(bus), 'illuminating-skin: header band')
-        ctx.effect(() => mountWeightMap(), 'illuminating-skin: weight map')
+        ctx.effect(() => mountWeightMap(bus), 'illuminating-skin: weight map')
 
         const caretCtrl = createSmoothCaretController(bus)
+        const modelPickerCtrl = createModelPickerController({
+          React,
+          ReactDOM,
+          ctx,
+          bus,
+          prefStore: prefs,
+        })
         const settingsLink = registerSettingsSection({
           React,
           UIPrimitives,
           ctx,
           prefStore: prefs,
           sessionBridge,
-          caretCtrl,
+          modelPickerCtrl,
           pluginVersion: PLUGIN_VERSION,
         })
         ctx.effect(() => () => settingsLink.dispose(), 'illuminating-skin: settings link')
@@ -93,6 +101,8 @@ window.__ModuleLoader__.load({
         ctx.effect(() => mountComposerMic(bus), 'illuminating-skin: composer dictation')
         ctx.effect(() => mountComposerDock(bus, sessionBridge), 'illuminating-skin: composer dock')
         ctx.effect(() => caretCtrl.mount(), 'illuminating-skin: smooth caret')
+        const offModelPicker = modelPickerCtrl.mount()
+        ctx.effect(() => () => offModelPicker(), 'illuminating-skin: model picker')
         bus.syncShellAttrs()
       },
     }

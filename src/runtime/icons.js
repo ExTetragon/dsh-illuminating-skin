@@ -5,13 +5,17 @@
 
 export const DSW_ICONS = Object.freeze({
   chevronDown: 'dsw-icon-chevron-down-outline-regular',
+  chevronLeft: 'dsw-icon-chevron-left-outline-regular',
   chevronRight: 'dsw-icon-chevron-right-outline-regular',
   check: 'dsw-icon-check-outline-regular',
+  info: 'dsw-icon-info-outline-regular',
   mic: 'dsw-icon-microphone-outline-regular',
   search: 'dsw-icon-search-outline-regular',
   plus: 'dsw-icon-plus-outline-regular',
   sliders: 'dsw-icon-sliders-two-outline-regular',
   sparkle: 'dsw-icon-sparkle-regular',
+  data: 'dsw-icon-data-outline-regular',
+  close: 'dsw-icon-close-fill-regular',
 })
 
 export function spriteIconHtml(key, options = {}) {

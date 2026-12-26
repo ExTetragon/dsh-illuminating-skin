@@ -17,7 +17,12 @@ function isElement(node) {
 }
 
 function isOwnPluginNode(node) {
-  return isElement(node) && typeof node.getAttribute === 'function' && node.getAttribute(PLUGIN_ATTR) === PLUGIN_ID
+  if (node === null || node === undefined) return false
+  const el = isElement(node) ? node : node.parentElement
+  if (!isElement(el)) return false
+  if (typeof el.getAttribute === 'function' && el.getAttribute(PLUGIN_ATTR) === PLUGIN_ID) return true
+  if (typeof el.closest === 'function' && el.closest('[' + PLUGIN_ATTR + '="' + PLUGIN_ID + '"]') !== null) return true
+  return false
 }
 
 function containsStructural(node) {
@@ -55,7 +60,7 @@ export function classifyMutations(records) {
         dirty.add('header')
         continue
       }
-      if (attr === 'data-model-compact') {
+      if (attr === 'data-model-compact' || attr === 'data-ds-dark-theme') {
         dirty.add('composer')
         continue
       }
@@ -355,6 +360,7 @@ export function createDomBus() {
         'data-dsh-claude-style',
         'data-islands-ui',
         'data-is-mode',
+        'data-ds-dark-theme',
         'data-is-views-more-empty',
         'data-model-compact',
         'data-conversation-session',

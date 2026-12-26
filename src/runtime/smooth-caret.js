@@ -1,56 +1,13 @@
-// Smooth composer caret controller (Standalone + DS-Bot).
-// Paints a glow-synced gliding caret overlay at the collapsed selection rect
-// inside [data-composer-input] while keeping native caret safety invariants:
-// - Never suppresses native caret unless [data-is-caret-active] is set.
-// - Instantly restores native caret on IME composition, selected command chip,
-//   non-collapsed selection, window blur, reduced motion, foreign caret plugin,
-//   skin yield/disable, or unmount.
-// - Ignores chat-stream scrolls and unfocused DOM noise (0 idle callbacks).
+// Smooth composer caret overlay (Standalone + DS-Bot).
+// Paints a glow-synced gliding caret at the collapsed selection rect inside
+// [data-composer-input], restoring the native caret on IME composition,
+// command chips, non-collapsed selection, reduced motion, blur, or skin yield.
 import { CARET_ACTIVE_ATTR, DISABLED_ATTR, PLUGIN_ATTR, PLUGIN_ID, SMOOTH_CARET_ATTR } from './constants.js'
 import { SMOOTH_CARET_KEY, prefs } from './prefs.js'
 
 const COMPOSER_INPUT_SEL = '[data-composer-input]'
 const COMPOSER_SCROLL_SEL = '[data-input-scroll]'
-const COMPOSER_CARD_SEL = '[data-composer-card]'
-const EDIT_STATE_ATTRS = new Set(['aria-disabled', 'contenteditable', 'data-composer-composing', 'data-composer-chip-selected'])
-
-export function isForeignCaretAttribute(name) {
-  if (typeof name !== 'string') return false
-  const lower = name.toLowerCase()
-  if (!lower.startsWith('data-') || lower.startsWith('data-is-')) return false
-  return lower.includes('caret')
-}
-
-export function hasForeignCaretIn(scope) {
-  if (!scope || scope.nodeType !== 1) return false
-  if (scope.attributes) {
-    for (const attr of scope.attributes) {
-      if (isForeignCaretAttribute(attr.name)) return true
-    }
-  }
-  if (typeof scope.querySelectorAll === 'function') {
-    for (const el of scope.querySelectorAll('*')) {
-      if (!el.attributes) continue
-      for (const attr of el.attributes) {
-        if (isForeignCaretAttribute(attr.name)) return true
-      }
-    }
-  }
-  return false
-}
-
-export function shouldJumpCaret(prevX, prevY, nextX, nextY) {
-  if (Number.isNaN(prevX) || Number.isNaN(prevY)) return true
-  return Math.abs(nextY - prevY) > 2
-}
-
-export function shouldHandleScrollEvent(target, activeInput, activeScroll) {
-  if (activeInput === null || activeInput === undefined) return false
-  if (target === null || target === undefined) return false
-  if (target === activeScroll || target === activeInput) return true
-  if (typeof target.contains === 'function' && target.contains(activeInput)) return true
-  return false
-}
+const EDIT_STATE_ATTRS = ['aria-disabled', 'contenteditable', 'data-composer-composing', 'data-composer-chip-selected']
 
 function caretAnchorFor(input) {
   let node = input.parentElement
@@ -61,34 +18,7 @@ function caretAnchorFor(input) {
   return input.parentElement
 }
 
-function caretScopeFor(input) {
-  return (
-    input.closest(COMPOSER_CARD_SEL) ||
-    input.closest(COMPOSER_SCROLL_SEL) ||
-    input.parentElement
-  )
-}
-
-function isForeignCaretMutation(records) {
-  for (const r of records) {
-    if (r.type === 'attributes') {
-      if (isForeignCaretAttribute(r.attributeName)) return true
-      continue
-    }
-    if (r.type !== 'childList') continue
-    for (const list of [r.addedNodes, r.removedNodes]) {
-      if (!list) continue
-      for (const node of list) {
-        if (node && node.nodeType === 1 && hasForeignCaretIn(node)) return true
-      }
-    }
-  }
-  return false
-}
-
-// Lexical can put the selection on a paragraph boundary, where Chromium
-// gives the collapsed Range no box. Measure the adjacent text endpoint
-// without modifying the selection or inserting markers in the editor.
+// Lexical can place a collapsed Range on a paragraph boundary with a zero-height rect.
 function boundaryRect(node, at) {
   for (const before of [false, true]) {
     let child = node.childNodes[before ? at - 1 : at]
@@ -136,8 +66,6 @@ function measureCaret(input) {
     } else {
       const element = node.nodeType === 1 ? node : node.parentElement
       const block = (element && element.closest('p, li, blockquote, h1, h2, h3, h4, h5, h6')) || input.firstElementChild || input
-      // Only estimate an empty line. Never hide the native caret when an
-      // unresolved boundary could be anywhere within non-empty content.
       if (block.textContent || block.querySelector('[contenteditable="false"],img,svg')) return null
       rect = block.getBoundingClientRect()
       fallbackBlock = true
@@ -165,19 +93,13 @@ function measureCaret(input) {
 }
 
 export function createSmoothCaretController(bus) {
-  let compat = Object.freeze({ status: 'unknown', missing: [] })
-  const compatListeners = new Set()
-
   let installed = false
   let caretEl = null
   let caretAnchor = null
   let caretInput = null
   let composingInput = null
   let caretScroll = null
-  let caretAnchorObserver = null
-  let foreignObserver = null
-  let foreignScope = null
-  let probeInput = null
+  let inputAttrObserver = null
   let paintFrame = 0
   let jumpFrame = 0
   let idleTimer = 0
@@ -186,8 +108,7 @@ export function createSmoothCaretController(bus) {
   let motionQuery = null
 
   function isSkinActive() {
-    if (typeof document === 'undefined' || !document.body || !document.documentElement) return false
-    const mode = document.body.getAttribute('data-is-mode')
+    const mode = document.body?.getAttribute('data-is-mode')
     return (
       (mode === 'standalone' || mode === 'bot') &&
       !document.documentElement.hasAttribute('data-is-yielded') &&
@@ -196,44 +117,13 @@ export function createSmoothCaretController(bus) {
     )
   }
 
-  function prefersReducedMotion() {
-    return motionQuery !== null && motionQuery.matches === true
-  }
-
   function isEffective() {
-    return (
-      isSkinActive() &&
-      prefs.readSmoothCaret() &&
-      !prefersReducedMotion() &&
-      compat.status !== 'missing' &&
-      compat.status !== 'yielded'
-    )
-  }
-
-  function setCompat(next) {
-    if (
-      next.status === compat.status &&
-      next.missing.length === compat.missing.length &&
-      next.missing.every((v, i) => v === compat.missing[i])
-    ) {
-      return
-    }
-    compat = Object.freeze({ status: next.status, missing: Object.freeze([...next.missing]) })
-    for (const fn of [...compatListeners]) {
-      try { fn(compat) } catch (error) { /* isolate */ }
-    }
-    syncBodyAttr()
-    if (!isEffective()) dropCaret()
-    else if (isComposerFocused()) schedulePaint()
+    return isSkinActive() && prefs.readSmoothCaret() && !(motionQuery && motionQuery.matches)
   }
 
   function syncBodyAttr() {
-    if (typeof document === 'undefined' || !document.body) return
-    if (isEffective()) {
-      if (!document.body.hasAttribute(SMOOTH_CARET_ATTR)) document.body.setAttribute(SMOOTH_CARET_ATTR, '')
-    } else if (document.body.hasAttribute(SMOOTH_CARET_ATTR)) {
-      document.body.removeAttribute(SMOOTH_CARET_ATTR)
-    }
+    if (!document.body) return
+    document.body.toggleAttribute(SMOOTH_CARET_ATTR, isEffective())
   }
 
   function hideCaret() {
@@ -247,95 +137,33 @@ export function createSmoothCaretController(bus) {
   }
 
   const onCaretResize = () => {
-    if (installed && isEffective() && isComposerFocused()) schedulePaint()
+    if (installed && isEffective() && activeComposerElement() !== null) schedulePaint()
   }
 
   function dropCaret() {
     hideCaret()
-    if (caretInput !== null) {
-      bus.unobserveResize(caretInput, onCaretResize)
-    }
-    if (caretEl !== null && caretEl.parentNode !== null) caretEl.parentNode.removeChild(caretEl)
+    if (caretInput !== null) bus.unobserveResize(caretInput, onCaretResize)
+    if (inputAttrObserver !== null) inputAttrObserver.disconnect()
+    if (caretEl !== null && caretEl.parentNode !== null) caretEl.remove()
     caretEl = null
     caretAnchor = null
     caretInput = null
     caretScroll = null
-    if (caretAnchorObserver !== null) caretAnchorObserver.disconnect()
-  }
-
-  function observeForeignScope(scope) {
-    if (typeof MutationObserver !== 'function' || foreignScope === scope) return
-    if (foreignObserver !== null) foreignObserver.disconnect()
-    foreignScope = scope
-    if (!scope || scope.nodeType !== 1) return
-    if (foreignObserver === null) {
-      foreignObserver = new MutationObserver((records) => {
-        if (!installed) return
-        if (isForeignCaretMutation(records)) probeNow()
-        // A command chip is selected on keydown, long before keyup.
-        // Lexical can also change editability without a selection event.
-        for (const record of records) {
-          if (record.type !== 'attributes' || !EDIT_STATE_ATTRS.has(record.attributeName)) continue
-          const input = record.target
-          if (input !== caretInput && input !== activeComposerElement()) continue
-          if (input !== document.activeElement || suppressOverlay(input)) hideCaret()
-          else if (isEffective()) schedulePaint()
-          break
-        }
-      })
-    }
-    foreignObserver.observe(scope, { childList: true, subtree: true, attributes: true })
   }
 
   function activeComposerElement() {
     const el = document.activeElement
-    if (el && el.nodeType === 1 && typeof el.matches === 'function' && el.matches(COMPOSER_INPUT_SEL)) {
-      return el
-    }
-    return null
+    return el && el.nodeType === 1 && el.matches(COMPOSER_INPUT_SEL) ? el : null
   }
 
-  function isComposerFocused() {
-    return activeComposerElement() !== null
-  }
-
-  function probeNow() {
-    if (prefersReducedMotion()) {
-      observeForeignScope(null)
-      setCompat({ status: 'reduced-motion', missing: [] })
-      return compat
-    }
-    const input = activeComposerElement() || document.querySelector(COMPOSER_INPUT_SEL)
-    const missing = []
-    let foreign = false
-    if (input !== null) {
-      const scroll = input.closest(COMPOSER_SCROLL_SEL)
-      if (scroll === null) missing.push('composer-scroll')
-      const anchor = caretAnchorFor(input)
-      if (
-        anchor === null ||
-        anchor === scroll ||
-        window.getComputedStyle(anchor).position === 'static' ||
-        (scroll !== null && !scroll.contains(anchor))
-      ) {
-        missing.push('composer-anchor')
-      }
-      const scope = caretScopeFor(input)
-      observeForeignScope(scope)
-      foreign = hasForeignCaretIn(scope)
-    } else {
-      observeForeignScope(null)
-    }
-    const status = missing.length > 0 ? 'missing' : input === null ? 'unknown' : foreign ? 'yielded' : 'ok'
-    setCompat({ status, missing: foreign && missing.length === 0 ? ['foreign-caret'] : missing })
-    return compat
-  }
-
-  function maybeProbe() {
-    const input = activeComposerElement() || document.querySelector(COMPOSER_INPUT_SEL)
-    if (input !== null && input === probeInput && compat.status === 'ok' && !prefersReducedMotion()) return
-    probeInput = input
-    probeNow()
+  function suppressOverlay(input) {
+    return (
+      input === composingInput ||
+      !input.isContentEditable ||
+      input.getAttribute('aria-disabled') === 'true' ||
+      input.hasAttribute('data-composer-composing') ||
+      input.hasAttribute('data-composer-chip-selected')
+    )
   }
 
   function ensureCaret(input) {
@@ -353,17 +181,14 @@ export function createSmoothCaretController(bus) {
     caretInput = input
     caretScroll = input.closest(COMPOSER_SCROLL_SEL)
     bus.observeResize(input, onCaretResize)
-    if (typeof MutationObserver === 'function') {
-      if (caretAnchorObserver === null) {
-        caretAnchorObserver = new MutationObserver(() => {
-          if (installed && caretEl !== null && !caretEl.isConnected && isComposerFocused()) {
-            schedulePaint()
-          }
-        })
-      }
-      caretAnchorObserver.disconnect()
-      caretAnchorObserver.observe(anchor, { childList: true })
+    if (inputAttrObserver === null) {
+      inputAttrObserver = new MutationObserver(() => {
+        if (!installed || caretInput === null) return
+        if (caretInput !== document.activeElement || suppressOverlay(caretInput)) hideCaret()
+        else if (isEffective()) schedulePaint()
+      })
     }
+    inputAttrObserver.observe(input, { attributes: true, attributeFilter: EDIT_STATE_ATTRS })
     return el
   }
 
@@ -376,51 +201,25 @@ export function createSmoothCaretController(bus) {
     }, 260)
   }
 
-  function suppressOverlay(input) {
-    return input === composingInput || !input.isContentEditable ||
-      input.getAttribute('aria-disabled') === 'true' ||
-      input.hasAttribute('data-composer-composing') ||
-      input.hasAttribute('data-composer-chip-selected')
-  }
-
   function paint() {
     paintFrame = 0
-    if (!installed || !isEffective()) {
-      dropCaret()
-      return
-    }
+    if (!installed || !isEffective()) { dropCaret(); return }
     const input = activeComposerElement()
     if (input === null || !document.hasFocus()) {
       if (caretEl !== null && !caretEl.isConnected) dropCaret()
       else hideCaret()
       return
     }
-    if (suppressOverlay(input)) {
-      hideCaret()
-      return
-    }
-    // Re-check foreign caret if focus moved to another composer card
-    const scope = caretScopeFor(input)
-    if (scope !== foreignScope) {
-      probeInput = input
-      probeNow()
-      if (!isEffective()) { dropCaret(); return }
-    }
+    if (suppressOverlay(input)) { hideCaret(); return }
     const m = measureCaret(input)
-    if (m === null) {
-      hideCaret()
-      return
-    }
+    if (m === null) { hideCaret(); return }
     const el = ensureCaret(input)
-    if (el === null || caretAnchor === null) {
-      hideCaret()
-      return
-    }
+    if (el === null || caretAnchor === null) { hideCaret(); return }
     const anchorRect = caretAnchor.getBoundingClientRect()
     const x = m.left - anchorRect.left - caretAnchor.clientLeft
     const y = m.top - anchorRect.top - caretAnchor.clientTop
     const changed = Number.isNaN(lastX) || Math.abs(x - lastX) > 0.1 || Math.abs(y - lastY) > 0.1
-    const jumped = shouldJumpCaret(lastX, lastY, x, y)
+    const jumped = Number.isNaN(lastX) || Number.isNaN(lastY) || Math.abs(y - lastY) > 2
     lastX = x
     lastY = y
     el.style.height = m.height + 'px'
@@ -450,7 +249,6 @@ export function createSmoothCaretController(bus) {
     if (event.type === 'compositionstart') composingInput = activeComposerElement()
     if (event.type === 'compositionend' || event.type === 'focusout') composingInput = null
     const input = activeComposerElement()
-    if (input !== null) maybeProbe()
     if (input === null || suppressOverlay(input)) {
       if (caretEl !== null) hideCaret()
       return
@@ -466,27 +264,24 @@ export function createSmoothCaretController(bus) {
 
   function onScrollCapture(event) {
     if (!installed || caretEl === null || !isEffective()) return
-    if (shouldHandleScrollEvent(event.target, caretInput, caretScroll)) {
+    const target = event.target
+    if (target === caretScroll || target === caretInput || (target && typeof target.contains === 'function' && target.contains(caretInput))) {
       schedulePaint()
     }
   }
 
   function onMotionChange() {
     if (!installed) return
-    probeNow()
+    syncBodyAttr()
+    if (!isEffective()) dropCaret()
+    else if (activeComposerElement() !== null) schedulePaint()
   }
 
   function mount() {
     if (installed) return () => {}
     installed = true
-    motionQuery = typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)')
-      : null
-    if (motionQuery !== null && typeof motionQuery.addEventListener === 'function') {
-      motionQuery.addEventListener('change', onMotionChange)
-    }
-
-    probeNow()
+    motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    motionQuery.addEventListener('change', onMotionChange)
     syncBodyAttr()
 
     document.addEventListener('selectionchange', onFocusOrInput)
@@ -505,14 +300,9 @@ export function createSmoothCaretController(bus) {
 
     const unsubBus = bus.subscribe(['mode', 'yield', 'composer'], () => {
       if (!installed) return
-      if (!isSkinActive()) {
-        syncBodyAttr()
-        dropCaret()
-        return
-      }
-      maybeProbe()
       syncBodyAttr()
-      if (isEffective() && isComposerFocused()) schedulePaint()
+      if (!isEffective()) dropCaret()
+      else if (activeComposerElement() !== null) schedulePaint()
     }, 85)
 
     const unsubPrefs = prefs.subscribe((_, key) => {
@@ -520,19 +310,17 @@ export function createSmoothCaretController(bus) {
       if (key === 'smoothCaret' || key === 'enabled' || key === 'reset' || key === 'storage' || key === SMOOTH_CARET_KEY) {
         syncBodyAttr()
         if (!isEffective()) dropCaret()
-        else if (isComposerFocused()) schedulePaint()
+        else if (activeComposerElement() !== null) schedulePaint()
       }
     })
 
-    if (isEffective() && isComposerFocused()) schedulePaint()
+    if (isEffective() && activeComposerElement() !== null) schedulePaint()
 
     return () => {
       installed = false
       unsubBus()
       unsubPrefs()
-      if (motionQuery !== null && typeof motionQuery.removeEventListener === 'function') {
-        motionQuery.removeEventListener('change', onMotionChange)
-      }
+      motionQuery.removeEventListener('change', onMotionChange)
       motionQuery = null
       document.removeEventListener('selectionchange', onFocusOrInput)
       document.removeEventListener('focusin', onFocusOrInput)
@@ -549,26 +337,12 @@ export function createSmoothCaretController(bus) {
       window.removeEventListener('focus', onFocusOrInput)
       if (paintFrame !== 0) { window.cancelAnimationFrame(paintFrame); paintFrame = 0 }
       if (jumpFrame !== 0) { window.cancelAnimationFrame(jumpFrame); jumpFrame = 0 }
-      if (caretAnchorObserver !== null) { caretAnchorObserver.disconnect(); caretAnchorObserver = null }
-      if (foreignObserver !== null) { foreignObserver.disconnect(); foreignObserver = null }
-      foreignScope = null
-      probeInput = null
+      inputAttrObserver = null
       composingInput = null
       dropCaret()
-      if (document.body && document.body.hasAttribute(SMOOTH_CARET_ATTR)) {
-        document.body.removeAttribute(SMOOTH_CARET_ATTR)
-      }
+      if (document.body) document.body.removeAttribute(SMOOTH_CARET_ATTR)
     }
   }
 
-  return {
-    mount,
-    probeNow,
-    getCompatSnapshot() { return compat },
-    subscribeCompat(fn) {
-      if (typeof fn !== 'function') return () => {}
-      compatListeners.add(fn)
-      return () => { compatListeners.delete(fn) }
-    },
-  }
+  return { mount }
 }

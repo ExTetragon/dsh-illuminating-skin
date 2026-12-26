@@ -4,15 +4,27 @@ import {
   BAND_OFF_KEY,
   CARD_GLASS_KEY,
   DEFAULT_PREFS,
+  EFFORT_MEMORY_KEY,
+  EFFORT_MOTION_KEY,
+  EFFORT_SHAKE_KEY,
+  EFFORT_SHOW_OFF_KEY,
+  EFFORT_THEME_KEY,
+  EFFORT_TICKS_KEY,
   ENABLED_KEY,
   GLOW_KEY,
   GLOW_PRESETS,
+  LIGHT_RENDER_KEY,
+  MODEL_PICKER_KEY,
   SMOOTH_CARET_KEY,
   STATS_MODE_KEY,
   WEIGHT_MAP_KEY,
   createPrefStore,
   glowToHex,
   hexToGlow,
+  normalizeEffortMemory,
+  normalizeEffortMotion,
+  normalizeEffortTheme,
+  normalizeEffortTicks,
   normalizeGlow,
   normalizeStatsMode,
 } from '../src/runtime/prefs.js'
@@ -40,6 +52,8 @@ describe('prefs persistence & fallback', () => {
       [CARD_GLASS_KEY, 'on'],
       [BAND_OFF_KEY, 'off'],
       ['dsh-illuminating-skin:search-art', 'legacy'],
+      ['dsh-illuminating-skin:effort-wheel', 'on'],
+      ['dsh-illuminating-skin:effort-seat-ring', 'on'],
     ])
     const store = createPrefStore(() => ({
       getItem: (k) => (map.has(k) ? map.get(k) : null),
@@ -59,6 +73,8 @@ describe('prefs persistence & fallback', () => {
 
     store.purgeRetired()
     assert.equal(map.has('dsh-illuminating-skin:search-art'), false)
+    assert.equal(map.has('dsh-illuminating-skin:effort-wheel'), false)
+    assert.equal(map.has('dsh-illuminating-skin:effort-seat-ring'), false)
   })
 
   it('falls back cleanly to session memory when localStorage throws', () => {
@@ -162,6 +178,56 @@ describe('prefs persistence & fallback', () => {
     store.resetDefaults()
     assert.deepEqual(store.getSnapshot(), DEFAULT_PREFS)
     unsub()
+  })
+
+  it('persists, normalizes, syncs, and resets all model picker & effort slider prefs', () => {
+    const map = new Map()
+    const store = createPrefStore(() => ({
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => map.set(k, v),
+      removeItem: (k) => map.delete(k),
+    }))
+    assert.equal(normalizeEffortTheme('bad'), 'auto')
+    assert.equal(normalizeEffortTheme('glow'), 'glow')
+    assert.equal(normalizeEffortMotion('bad'), 'full')
+    assert.equal(normalizeEffortMotion('fast'), 'fast')
+    assert.equal(normalizeEffortTicks('bad'), 'highlight')
+    assert.equal(normalizeEffortTicks('hidden'), 'hidden')
+    assert.equal(normalizeEffortMemory('bad'), 'per-model')
+    assert.equal(normalizeEffortMemory('carry'), 'carry')
+
+    store.saveLightRender(true)
+    store.saveModelPicker(false)
+    store.saveEffortTheme('glow')
+    store.saveEffortMotion('fast')
+    store.saveEffortTicks('dim')
+    store.saveEffortMemory('carry')
+    store.saveEffortShake(false)
+    store.saveEffortShowOff(true)
+    store.saveEffortForceTakeover(true)
+
+    assert.equal(map.get(LIGHT_RENDER_KEY), 'on')
+    assert.equal(map.get(MODEL_PICKER_KEY), 'off')
+    assert.equal(map.get(EFFORT_THEME_KEY), 'glow')
+    assert.equal(map.get(EFFORT_MOTION_KEY), 'fast')
+    assert.equal(map.get(EFFORT_TICKS_KEY), 'dim')
+    assert.equal(map.get(EFFORT_MEMORY_KEY), 'carry')
+    assert.equal(map.get(EFFORT_SHAKE_KEY), 'off')
+    assert.equal(map.get(EFFORT_SHOW_OFF_KEY), 'on')
+
+    const snap = store.getSnapshot()
+    assert.equal(snap.lightRender, true)
+    assert.equal(snap.modelPicker, false)
+    assert.equal(snap.effortTheme, 'glow')
+    assert.equal(snap.effortMotion, 'fast')
+    assert.equal(snap.effortTicks, 'dim')
+    assert.equal(snap.effortMemory, 'carry')
+    assert.equal(snap.effortShake, false)
+    assert.equal(snap.effortShowOff, true)
+    assert.equal(snap.effortForceTakeover, true)
+
+    store.resetDefaults()
+    assert.deepEqual(store.getSnapshot(), DEFAULT_PREFS)
   })
 })
 
