@@ -3,6 +3,10 @@ import { describe, it } from 'node:test'
 import {
   BAND_OFF_KEY,
   CARD_GLASS_KEY,
+  CARD_STYLES,
+  CARD_STYLE_KEY,
+  CUSTOM_FONT_MONO_KEY,
+  CUSTOM_FONT_SANS_KEY,
   DEFAULT_PREFS,
   EFFORT_MEMORY_KEY,
   EFFORT_MOTION_KEY,
@@ -11,6 +15,8 @@ import {
   EFFORT_THEME_KEY,
   EFFORT_TICKS_KEY,
   ENABLED_KEY,
+  FONT_PRESETS,
+  FONT_PRESET_KEY,
   GLOW_KEY,
   GLOW_PRESETS,
   LIGHT_RENDER_KEY,
@@ -18,15 +24,20 @@ import {
   SMOOTH_CARET_KEY,
   STATS_MODE_KEY,
   WEIGHT_MAP_KEY,
+  buildCustomFontStack,
   createPrefStore,
   glowToHex,
   hexToGlow,
+  nextCardStyle,
+  normalizeCardStyle,
   normalizeEffortMemory,
   normalizeEffortMotion,
   normalizeEffortTheme,
   normalizeEffortTicks,
+  normalizeFontPreset,
   normalizeGlow,
   normalizeStatsMode,
+  sanitizeFontInput,
 } from '../src/runtime/prefs.js'
 import { MESSAGES, resolveLocale, t } from '../src/runtime/i18n.js'
 
@@ -63,6 +74,7 @@ describe('prefs persistence & fallback', () => {
     }))
     assert.equal(store.readGlow(), '62, 158, 120')
     assert.equal(store.readCardGlass(), true)
+    assert.equal(store.readCardStyle(), 'vellum')
     assert.equal(store.readHeaderBand(), false)
 
     store.saveGlow('196, 86, 110')
@@ -70,7 +82,27 @@ describe('prefs persistence & fallback', () => {
     store.saveHeaderBand(true)
     assert.equal(map.get(GLOW_KEY), '196, 86, 110')
     assert.equal(map.get(CARD_GLASS_KEY), 'off')
+    assert.equal(map.get(CARD_STYLE_KEY), 'off')
     assert.equal(map.get(BAND_OFF_KEY), 'on')
+
+    assert.deepEqual(CARD_STYLES, ['off', 'vellum', 'mist', 'edge'])
+    assert.equal(normalizeCardStyle('on'), 'vellum')
+    assert.equal(normalizeCardStyle('invalid'), 'off')
+    assert.equal(nextCardStyle('off'), 'vellum')
+    assert.equal(nextCardStyle('vellum'), 'mist')
+    assert.equal(nextCardStyle('mist'), 'edge')
+    assert.equal(nextCardStyle('edge'), 'off')
+
+    store.saveCardStyle('mist')
+    assert.equal(store.readCardStyle(), 'mist')
+    assert.equal(store.readCardGlass(), true)
+    assert.equal(map.get(CARD_STYLE_KEY), 'mist')
+    assert.equal(map.get(CARD_GLASS_KEY), 'on')
+    store.saveCardStyle('edge')
+    assert.equal(store.getSnapshot().cardStyle, 'edge')
+    map.set(CARD_STYLE_KEY, 'vellum')
+    assert.equal(store.notifyExternalChange(CARD_STYLE_KEY), true)
+    assert.equal(store.getSnapshot().cardStyle, 'vellum')
 
     store.purgeRetired()
     assert.equal(map.has('dsh-illuminating-skin:search-art'), false)
@@ -189,7 +221,7 @@ describe('prefs persistence & fallback', () => {
       setItem: (k, v) => map.set(k, v),
       removeItem: (k) => map.delete(k),
     }))
-    assert.equal(normalizeEffortTheme('bad'), 'auto')
+    assert.equal(normalizeEffortTheme('bad'), 'glow')
     assert.equal(normalizeEffortTheme('glow'), 'glow')
     assert.equal(normalizeEffortMotion('bad'), 'full')
     assert.equal(normalizeEffortMotion('fast'), 'fast')
@@ -199,6 +231,10 @@ describe('prefs persistence & fallback', () => {
     assert.equal(normalizeEffortMemory('carry'), 'carry')
 
     store.saveLightRender(true)
+    store.saveNativeComposer(true)
+    store.saveFontPreset('custom')
+    store.saveCustomFontSans('Inter, 霞鹜文楷; body{display:none}')
+    store.saveCustomFontMono('JetBrains Mono')
     store.saveModelPicker(false)
     store.saveEffortTheme('glow')
     store.saveEffortMotion('fast')
@@ -209,6 +245,17 @@ describe('prefs persistence & fallback', () => {
     store.saveEffortForceTakeover(true)
 
     assert.equal(map.get(LIGHT_RENDER_KEY), 'on')
+    assert.equal(map.get(FONT_PRESET_KEY), 'custom')
+    assert.equal(map.get(CUSTOM_FONT_SANS_KEY), 'Inter, 霞鹜文楷 body display:none')
+    assert.equal(map.get(CUSTOM_FONT_MONO_KEY), 'JetBrains Mono')
+    assert.deepEqual(FONT_PRESETS, ['google-sans', 'host', 'system', 'custom'])
+    assert.equal(normalizeFontPreset('bad'), 'google-sans')
+    assert.equal(normalizeFontPreset('host'), 'host')
+    assert.equal(sanitizeFontInput('  "LXGW WenKai" /* comment */ ; {} '), '"LXGW WenKai"')
+    assert.match(buildCustomFontStack('Inter, 霞鹜文楷', 'sans'), /^"Inter", "霞鹜文楷", -apple-system/)
+    assert.equal(buildCustomFontStack('Georgia, serif', 'sans'), '"Georgia", serif')
+    assert.match(buildCustomFontStack('JetBrains Mono', 'mono'), /^"JetBrains Mono", "SF Mono"/)
+    assert.equal(buildCustomFontStack('   ', 'sans'), '')
     assert.equal(map.get(MODEL_PICKER_KEY), 'off')
     assert.equal(map.get(EFFORT_THEME_KEY), 'glow')
     assert.equal(map.get(EFFORT_MOTION_KEY), 'fast')
@@ -219,6 +266,10 @@ describe('prefs persistence & fallback', () => {
 
     const snap = store.getSnapshot()
     assert.equal(snap.lightRender, true)
+    assert.equal(snap.nativeComposer, true)
+    assert.equal(snap.fontPreset, 'custom')
+    assert.equal(snap.customFontSans, 'Inter, 霞鹜文楷 body display:none')
+    assert.equal(snap.customFontMono, 'JetBrains Mono')
     assert.equal(snap.modelPicker, false)
     assert.equal(snap.effortTheme, 'glow')
     assert.equal(snap.effortMotion, 'fast')

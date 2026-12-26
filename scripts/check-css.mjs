@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Lean static CSS integrity gate (brace balance, placeholders, top-level body:has perf guard).
+// Lean static CSS integrity gate (brace balance, placeholders, top-level body:has perf guard, design-language gate).
 // Usage: node scripts/check-css.mjs
 
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildCss } from './build.mjs'
+import { runDesignChecks } from './check-design.mjs'
 import { CSS_FILES } from '../src/css/tokens.mjs'
 
 export function checkBalancedBraces(css) {
@@ -38,6 +39,7 @@ export function runCssChecks() {
   if (/body(?:\[data-is-mode="[^"]+"\]|:is\([^)]+\))?(?::not\([^)]+\))*:has\(/i.test(css) || /body:not\(:has\(/i.test(css)) {
     errors.push('Perf gate: top-level body:has(...) rule detected in compiled CSS')
   }
+  errors.push(...runDesignChecks().errors.map((e) => 'Design gate: ' + e))
   return { errors, css }
 }
 

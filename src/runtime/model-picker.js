@@ -9,7 +9,7 @@
 import { DISABLED_ATTR, PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
 import { ES_CLAUDE_SWEEP_MS, ES_DRAG_THRESHOLD_PX, ES_KNOB_RADIUS, ES_PARTICLES, ES_POINTER_SPEED_EMA, ES_TRACK_HEIGHT, esBuildEffortChoices, esClamp01, esClaudeIntensityFor, esClaudeSpeedFor, esDetentTargetIndex, esEnergyForPct, esEnergyStopsFor, esFillBackgroundFor, esFilterModelGroups, esGlowPaletteFromRgb, esIndexFromPct, esIndexOfEffort, esIsAutoLevel, esIsNeutralStartLevel, esIsOffLevel, esKnobOffsetOf, esModelKey, esMotionParamsForMode, esMotionSettled, esMotionStep, esPaintClaudeDither, esPctFromIndex, esReleaseIndexFor, esResolveSliderTheme, esResolveTargetEffort, esSpeedFor, esStarBrightnessFor, esStarCountFor, esStarDelayFor, esStarDurationFor, esStarHash01, esStarLayerOpacityFor, esValueColorFor } from './effort-engine.js'
 import { t } from './i18n.js'
-import { DSW_ICONS } from './icons.js'
+import { DSW_ICONS, spriteIconEl } from './icons.js'
 import { MODEL_DIR_EMPTY_SNAPSHOT, createPerModelEffortMemory, findCatalogModel, formatModelSelectError, resolveEffectiveEffortId, resolveModelDirectory, sameModelSelection } from './model-directory.js'
 import { prefs } from './prefs.js'
 
@@ -307,14 +307,7 @@ function mpFindNativeTrigger(slot) {
   return slot.querySelector(':scope > button[aria-haspopup="menu"]:not(.is-mp-trigger), :scope > :not(.is-mp-host) button[aria-haspopup="menu"]')
 }
 
-function mpSpriteEl(React, iconKey, size, className) {
-  const sym = DSW_ICONS[iconKey]
-  return React.createElement(
-    'svg',
-    { className, width: size, height: size, viewBox: '0 0 16 16', 'aria-hidden': true },
-    React.createElement('use', { href: '#' + sym }),
-  )
-}
+const mpSpriteEl = (React, iconKey, size, className) => spriteIconEl(React.createElement, iconKey, size, className)
 
 function mpUseSyncStore(React, subscribe, getSnapshot) {
   return React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)

@@ -122,6 +122,7 @@ export function mountWeightMap(bus) {
     const mode = document.body.getAttribute('data-is-mode')
     if (
       !prefs.readWeightMap() ||
+      prefs.readFontPreset() !== 'google-sans' ||
       mode === 'yielded' ||
       mode === 'disabled' ||
       document.documentElement.hasAttribute('data-is-yielded') ||
@@ -157,7 +158,7 @@ export function mountWeightMap(bus) {
 
   const unsubBus = bus.subscribe(['mode', 'yield'], schedule, 60)
   const unsubPrefs = prefs.subscribe((_, key) => {
-    if (!disposed && (key === 'weightMap' || key === 'enabled' || key === 'reset' || key === 'storage' || key === 'dsh-illuminating-skin:weight-map' || key === 'dsh-illuminating-skin:enabled')) {
+    if (!disposed && (key === 'weightMap' || key === 'fontPreset' || key === 'enabled' || key === 'reset' || key === 'storage' || key === 'dsh-illuminating-skin:weight-map' || key === 'dsh-illuminating-skin:font-preset' || key === 'dsh-illuminating-skin:enabled')) {
       schedule()
     }
   })

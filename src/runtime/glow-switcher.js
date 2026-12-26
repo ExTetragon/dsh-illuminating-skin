@@ -1,7 +1,7 @@
 // Glow switcher runtime: mounts the title-bar appearance trigger & popover menu.
-import { BAND_OFF_ATTR, DISABLED_ATTR, LIGHT_RENDER_ATTR, PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
+import { BAND_OFF_ATTR, CUSTOM_FONT_MONO_ATTR, CUSTOM_FONT_SANS_ATTR, DISABLED_ATTR, ES_FX_ATTR, FONT_PRESET_ATTR, LIGHT_RENDER_ATTR, NATIVE_COMPOSER_ATTR, PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
 import { spriteIconHtml } from './icons.js'
-import { GLOW_PRESETS, glowToHex, hexToGlow, normalizeGlow, prefs } from './prefs.js'
+import { GLOW_PRESETS, buildCustomFontStack, glowToHex, hexToGlow, nextCardStyle, normalizeCardStyle, normalizeFontPreset, normalizeGlow, prefs } from './prefs.js'
 import { t } from './i18n.js'
 
 export function findGlowHost() {
@@ -89,15 +89,10 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
   toggle.className = 'is-glow__toggle'
   const toggleLabel = document.createElement('span')
   toggleLabel.className = 'is-glow__toggle-label'
-  const toggleSwitch = document.createElement('button')
-  toggleSwitch.type = 'button'
-  toggleSwitch.className = 'is-glow__switch'
-  toggleSwitch.setAttribute('role', 'switch')
-  toggleSwitch.setAttribute('aria-checked', 'false')
-  const knob = document.createElement('span')
-  knob.className = 'is-glow__knob'
-  toggleSwitch.appendChild(knob)
-  toggle.append(toggleLabel, toggleSwitch)
+  const cardStyleButton = document.createElement('button')
+  cardStyleButton.type = 'button'
+  cardStyleButton.className = 'is-glow__theme-value is-glow__card-value'
+  toggle.append(toggleLabel, cardStyleButton)
   menu.appendChild(toggle)
 
   function applyBand(on) {
@@ -108,6 +103,58 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
   function applyLightRender(on) {
     if (on) document.documentElement.setAttribute(LIGHT_RENDER_ATTR, 'on')
     else document.documentElement.removeAttribute(LIGHT_RENDER_ATTR)
+  }
+
+  function applyEsFx(on) {
+    if (on) document.documentElement.setAttribute(ES_FX_ATTR, 'on')
+    else document.documentElement.removeAttribute(ES_FX_ATTR)
+  }
+
+  function applyNativeComposer(on) {
+    if (on) document.documentElement.setAttribute(NATIVE_COMPOSER_ATTR, 'on')
+    else document.documentElement.removeAttribute(NATIVE_COMPOSER_ATTR)
+  }
+
+  function clearFontAttrs() {
+    const el = document.documentElement
+    el.removeAttribute(FONT_PRESET_ATTR)
+    el.removeAttribute(CUSTOM_FONT_SANS_ATTR)
+    el.removeAttribute(CUSTOM_FONT_MONO_ATTR)
+    el.style.removeProperty('--is-custom-font-sans')
+    el.style.removeProperty('--is-custom-font-mono')
+  }
+
+  function applyFont(preset, customSans, customMono) {
+    const el = document.documentElement
+    const next = normalizeFontPreset(preset)
+    if (next === 'google-sans') {
+      clearFontAttrs()
+      return
+    }
+    el.setAttribute(FONT_PRESET_ATTR, next)
+    if (next === 'custom') {
+      const sansStack = buildCustomFontStack(customSans, 'sans')
+      const monoStack = buildCustomFontStack(customMono, 'mono')
+      if (sansStack !== '') {
+        el.setAttribute(CUSTOM_FONT_SANS_ATTR, '1')
+        el.style.setProperty('--is-custom-font-sans', sansStack)
+      } else {
+        el.removeAttribute(CUSTOM_FONT_SANS_ATTR)
+        el.style.removeProperty('--is-custom-font-sans')
+      }
+      if (monoStack !== '') {
+        el.setAttribute(CUSTOM_FONT_MONO_ATTR, '1')
+        el.style.setProperty('--is-custom-font-mono', monoStack)
+      } else {
+        el.removeAttribute(CUSTOM_FONT_MONO_ATTR)
+        el.style.removeProperty('--is-custom-font-mono')
+      }
+    } else {
+      el.removeAttribute(CUSTOM_FONT_SANS_ATTR)
+      el.removeAttribute(CUSTOM_FONT_MONO_ATTR)
+      el.style.removeProperty('--is-custom-font-sans')
+      el.style.removeProperty('--is-custom-font-mono')
+    }
   }
 
   const themeRow = document.createElement('div')
@@ -179,6 +226,14 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
   tip.setAttribute('data-align', 'center')
   tip.setAttribute(PLUGIN_ATTR, PLUGIN_ID)
 
+  let cardStyle = 'off'
+
+  function syncCardStyleLabel() {
+    cardStyleButton.textContent = t('cardStyle.' + cardStyle)
+    cardStyleButton.setAttribute('data-card-style', cardStyle)
+    cardStyleButton.setAttribute('data-active', cardStyle !== 'off' ? 'true' : 'false')
+  }
+
   function syncLocale() {
     trigger.setAttribute('aria-label', t('appearance'))
     menu.setAttribute('aria-label', t('appearance'))
@@ -189,11 +244,12 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
     customLabel.textContent = t('custom')
     picker.setAttribute('aria-label', t('customAria'))
     toggleLabel.textContent = t('cardGlass')
-    toggleSwitch.setAttribute('aria-label', t('cardGlassAria'))
+    cardStyleButton.setAttribute('aria-label', t('cardGlassAria'))
     themeLabel.textContent = t('theme')
     themeButton.setAttribute('aria-label', t('themeAria'))
     moreLabel.textContent = t('moreSettings')
     tip.textContent = t('appearance')
+    syncCardStyleLabel()
     syncTheme()
   }
 
@@ -212,17 +268,18 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
 
   syncLocale()
 
-  let cardGlassOn = false
-
-  function applyCardGlass(on, persist) {
-    cardGlassOn = on
-    if (on) document.documentElement.setAttribute('data-dsh-card-glass', 'on')
+  function applyCardStyle(style, persist) {
+    cardStyle = normalizeCardStyle(style)
+    if (cardStyle !== 'off') document.documentElement.setAttribute('data-dsh-card-glass', cardStyle)
     else document.documentElement.removeAttribute('data-dsh-card-glass')
-    toggleSwitch.setAttribute('aria-checked', on ? 'true' : 'false')
-    if (persist) prefs.saveCardGlass(on)
+    syncCardStyleLabel()
+    if (persist) prefs.saveCardStyle(cardStyle)
   }
 
-  toggleSwitch.addEventListener('click', () => applyCardGlass(!cardGlassOn, true))
+  cardStyleButton.addEventListener('click', () => {
+    applyCardStyle(nextCardStyle(cardStyle), true)
+    cardStyleButton.focus()
+  })
 
   function syncGlow(rgb) {
     const current = normalizeGlow(rgb)
@@ -342,11 +399,17 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
       document.documentElement.removeAttribute('data-dsh-card-glass')
       document.documentElement.removeAttribute(BAND_OFF_ATTR)
       document.documentElement.removeAttribute(LIGHT_RENDER_ATTR)
+      document.documentElement.removeAttribute(ES_FX_ATTR)
+      document.documentElement.removeAttribute(NATIVE_COMPOSER_ATTR)
+      clearFontAttrs()
     } else {
       applyGlow(prefs.readGlow(), false)
-      applyCardGlass(prefs.readCardGlass(), false)
+      applyCardStyle(prefs.readCardStyle(), false)
       applyBand(prefs.readHeaderBand())
       applyLightRender(prefs.readLightRender())
+      applyEsFx(prefs.readEffortShake())
+      applyNativeComposer(prefs.readNativeComposer())
+      applyFont(prefs.readFontPreset(), prefs.readCustomFontSans(), prefs.readCustomFontMono())
       place()
     }
   }
@@ -358,8 +421,11 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
   } else {
     applyBand(prefs.readHeaderBand())
     applyGlow(prefs.readGlow(), false)
-    applyCardGlass(prefs.readCardGlass(), false)
+    applyCardStyle(prefs.readCardStyle(), false)
     applyLightRender(prefs.readLightRender())
+    applyEsFx(prefs.readEffortShake())
+    applyNativeComposer(prefs.readNativeComposer())
+    applyFont(prefs.readFontPreset(), prefs.readCustomFontSans(), prefs.readCustomFontMono())
   }
 
   function place() {
@@ -386,9 +452,12 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
   const unsubPrefs = prefs.subscribe((snap) => {
     if (disposed || isYielded()) return
     applyGlow(snap.glow, false)
-    applyCardGlass(snap.cardGlass, false)
+    applyCardStyle(snap.cardStyle, false)
     applyBand(snap.headerBand)
     applyLightRender(snap.lightRender)
+    applyEsFx(snap.effortShake)
+    applyNativeComposer(snap.nativeComposer)
+    applyFont(snap.fontPreset, snap.customFontSans, snap.customFontMono)
   })
 
   return () => {
@@ -406,5 +475,8 @@ export function mountGlowSwitcher(ctx, bus, settingsLink) {
     document.documentElement.removeAttribute('data-dsh-card-glass')
     document.documentElement.removeAttribute(BAND_OFF_ATTR)
     document.documentElement.removeAttribute(LIGHT_RENDER_ATTR)
+    document.documentElement.removeAttribute(ES_FX_ATTR)
+    document.documentElement.removeAttribute(NATIVE_COMPOSER_ATTR)
+    clearFontAttrs()
   }
 }

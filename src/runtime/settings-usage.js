@@ -268,7 +268,7 @@ export function createUsageSettingsGroup({ React }) {
                           h(
                             'option',
                             { key: item.id, value: item.id },
-                            item.name + (item.isCurrent ? ' ★' : '') + (item.hasUsageScript ? '' : ' (' + t('usageCcSwitchNoScript', lang) + ')'),
+                            item.name + (item.isCurrent ? ' · ' + t('usageCcSwitchCurrent', lang) : '') + (item.hasUsageScript ? '' : ' (' + t('usageCcSwitchNoScript', lang) + ')'),
                           ),
                         ),
                       ),

@@ -5,7 +5,7 @@
 // new sessions that unmounts on the first message).
 import { DISABLED_ATTR, PLUGIN_ATTR, PLUGIN_ID } from './constants.js'
 import { t } from './i18n.js'
-import { DSW_ICONS } from './icons.js'
+import { DSW_ICONS, spriteIconEl } from './icons.js'
 import { prefs } from './prefs.js'
 import { ubBuildUsageViewModel, ubContextOccupancy, ubFormatAge, ubFormatTokens } from './usage-bridge.js'
 
@@ -45,14 +45,7 @@ function cpSafeService(target, key) {
   }
 }
 
-function cpSpriteEl(React, iconKey, size, className) {
-  const sym = DSW_ICONS[iconKey]
-  return React.createElement(
-    'svg',
-    { className, width: size, height: size, viewBox: '0 0 16 16', 'aria-hidden': true },
-    React.createElement('use', { href: '#' + sym }),
-  )
-}
+const cpSpriteEl = (React, iconKey, size, className) => spriteIconEl(React.createElement, iconKey, size, className)
 
 function cpUseSyncStore(React, subscribe, getSnapshot) {
   if (typeof React.useSyncExternalStore === 'function') {

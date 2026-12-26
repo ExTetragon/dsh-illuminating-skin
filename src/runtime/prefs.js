@@ -6,8 +6,13 @@ import { RETIRED_STORAGE_KEYS } from './constants.js'
 export const ENABLED_KEY = 'dsh-illuminating-skin:enabled'
 export const GLOW_KEY = 'dsh-illuminating-skin:glow'
 export const CARD_GLASS_KEY = 'dsh-illuminating-skin:card-glass'
+export const CARD_STYLE_KEY = 'dsh-illuminating-skin:card-style'
 export const LIGHT_RENDER_KEY = 'dsh-illuminating-skin:light-render'
 export const BAND_OFF_KEY = 'dsh-illuminating-skin:layout:header-band'
+export const NATIVE_COMPOSER_KEY = 'dsh-illuminating-skin:composer-native'
+export const FONT_PRESET_KEY = 'dsh-illuminating-skin:font-preset'
+export const CUSTOM_FONT_SANS_KEY = 'dsh-illuminating-skin:font-custom-sans'
+export const CUSTOM_FONT_MONO_KEY = 'dsh-illuminating-skin:font-custom-mono'
 export const WEIGHT_MAP_KEY = 'dsh-illuminating-skin:weight-map'
 export const SMOOTH_CARET_KEY = 'dsh-illuminating-skin:smooth-caret'
 export const STATS_MODE_KEY = 'dsh-illuminating-skin:stats-mode'
@@ -23,6 +28,8 @@ export const EFFORT_SHAKE_KEY = 'dsh-illuminating-skin:effort-shake'
 export const EFFORT_FORCE_TAKEOVER_KEY = 'dsh-illuminating-skin:effort-force-takeover'
 export const MODEL_EFFORT_MAP_KEY = 'dsh-illuminating-skin:model-effort-map'
 
+export const CARD_STYLES = ['off', 'vellum', 'mist', 'edge']
+export const FONT_PRESETS = ['google-sans', 'host', 'system', 'custom']
 export const STATS_MODES = ['concise', 'icons', 'full']
 export const EFFORT_THEMES = ['auto', 'glow', 'codex']
 export const EFFORT_MOTIONS = ['full', 'fast', 'quick']
@@ -42,17 +49,22 @@ export const DEFAULT_PREFS = Object.freeze({
   enabled: true,
   glow: GLOW_PRESETS[0].rgb,
   cardGlass: false,
+  cardStyle: 'off',
   lightRender: false,
   headerBand: true,
+  nativeComposer: false,
+  fontPreset: 'google-sans',
+  customFontSans: '',
+  customFontMono: '',
   weightMap: true,
   smoothCaret: true,
   statsMode: 'concise',
   modelPicker: true,
-  effortTheme: 'auto',
+  effortTheme: 'glow',
   effortMotion: 'full',
   effortTicks: 'highlight',
   effortMemory: 'per-model',
-  effortShake: true,
+  effortShake: false,
   effortShowOff: false,
   effortForceTakeover: false,
 })
@@ -65,6 +77,115 @@ export function normalizeGlow(rgb) {
   return parts
     .map((part) => Math.max(0, Math.min(255, parseInt(part, 10) || 0)))
     .join(', ')
+}
+
+export function normalizeCardStyle(style) {
+  if (style === 'on' || style === true) return 'vellum'
+  return CARD_STYLES.includes(style) ? style : DEFAULT_PREFS.cardStyle
+}
+
+export function nextCardStyle(current) {
+  const normalized = normalizeCardStyle(current)
+  const index = CARD_STYLES.indexOf(normalized)
+  return CARD_STYLES[(index + 1) % CARD_STYLES.length]
+}
+
+const GENERIC_FONT_FAMILIES = new Set([
+  'sans-serif',
+  'serif',
+  'monospace',
+  'system-ui',
+  'ui-sans-serif',
+  'ui-serif',
+  'ui-monospace',
+  'cursive',
+  'fantasy',
+  'emoji',
+  'math',
+  'fangsong',
+  '-apple-system',
+  'blinkmacsystemfont',
+])
+
+const TERMINAL_GENERICS = new Set([
+  'sans-serif',
+  'serif',
+  'monospace',
+  'system-ui',
+  'ui-sans-serif',
+  'ui-serif',
+  'ui-monospace',
+  'cursive',
+  'fantasy',
+  'emoji',
+  'math',
+  'fangsong',
+])
+
+const CUSTOM_FALLBACK_SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Helvetica, Arial, sans-serif'
+const CUSTOM_FALLBACK_MONO = '"SF Mono", "Cascadia Code", Consolas, "Liberation Mono", Menlo, ui-monospace, monospace, "PingFang SC", "Microsoft YaHei"'
+
+export function normalizeFontPreset(preset) {
+  return FONT_PRESETS.includes(preset) ? preset : DEFAULT_PREFS.fontPreset
+}
+
+export function sanitizeFontInput(raw) {
+  if (typeof raw !== 'string') return ''
+  return raw
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/[\u0000-\u001f\u007f{};]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 240)
+}
+
+export function buildCustomFontStack(raw, kind = 'sans') {
+  const clean = sanitizeFontInput(raw)
+  if (clean === '') return ''
+  const parts = []
+  let buf = ''
+  let quote = ''
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i]
+    if (quote !== '') {
+      if (ch === '\\' && i + 1 < clean.length) {
+        buf += clean[++i]
+      } else if (ch === quote) {
+        quote = ''
+      } else {
+        buf += ch
+      }
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+    } else if (ch === ',') {
+      parts.push(buf)
+      buf = ''
+    } else {
+      buf += ch
+    }
+  }
+  parts.push(buf)
+
+  const formatted = []
+  let hasTerminalGeneric = false
+  for (const part of parts) {
+    const trimmed = part.trim().replace(/^["']+|["']+$/g, '').trim()
+    if (trimmed === '') continue
+    const lower = trimmed.toLowerCase()
+    if (GENERIC_FONT_FAMILIES.has(lower)) {
+      formatted.push(lower === 'blinkmacsystemfont' ? 'BlinkMacSystemFont' : lower)
+      if (TERMINAL_GENERICS.has(lower)) hasTerminalGeneric = true
+    } else {
+      formatted.push('"' + trimmed.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"')
+    }
+  }
+  if (formatted.length === 0) return ''
+  if (!hasTerminalGeneric) {
+    formatted.push(kind === 'mono' ? CUSTOM_FALLBACK_MONO : CUSTOM_FALLBACK_SANS)
+  }
+  return formatted.join(', ')
 }
 
 export function normalizeStatsMode(mode) {
@@ -103,8 +224,13 @@ const SYNCED_KEYS = new Set([
   ENABLED_KEY,
   GLOW_KEY,
   CARD_GLASS_KEY,
+  CARD_STYLE_KEY,
   LIGHT_RENDER_KEY,
   BAND_OFF_KEY,
+  NATIVE_COMPOSER_KEY,
+  FONT_PRESET_KEY,
+  CUSTOM_FONT_SANS_KEY,
+  CUSTOM_FONT_MONO_KEY,
   WEIGHT_MAP_KEY,
   SMOOTH_CARET_KEY,
   STATS_MODE_KEY,
@@ -125,8 +251,13 @@ function snapshotsEqual(a, b) {
     a.enabled === b.enabled &&
     a.glow === b.glow &&
     a.cardGlass === b.cardGlass &&
+    a.cardStyle === b.cardStyle &&
     a.lightRender === b.lightRender &&
     a.headerBand === b.headerBand &&
+    a.nativeComposer === b.nativeComposer &&
+    a.fontPreset === b.fontPreset &&
+    a.customFontSans === b.customFontSans &&
+    a.customFontMono === b.customFontMono &&
     a.weightMap === b.weightMap &&
     a.smoothCaret === b.smoothCaret &&
     a.statsMode === b.statsMode &&
@@ -209,8 +340,14 @@ export function createPrefStore(getStorage) {
     return DEFAULT_PREFS.glow
   }
 
+  function readCardStyle() {
+    const raw = getRaw(CARD_STYLE_KEY)
+    if (raw !== null) return normalizeCardStyle(raw)
+    return getRaw(CARD_GLASS_KEY) === 'on' ? 'vellum' : DEFAULT_PREFS.cardStyle
+  }
+
   function readCardGlass() {
-    return getRaw(CARD_GLASS_KEY) === 'on'
+    return readCardStyle() !== 'off'
   }
 
   function readLightRender() {
@@ -219,6 +356,22 @@ export function createPrefStore(getStorage) {
 
   function readHeaderBand() {
     return getRaw(BAND_OFF_KEY) !== 'off'
+  }
+
+  function readNativeComposer() {
+    return getRaw(NATIVE_COMPOSER_KEY) === 'on'
+  }
+
+  function readFontPreset() {
+    return normalizeFontPreset(getRaw(FONT_PRESET_KEY))
+  }
+
+  function readCustomFontSans() {
+    return sanitizeFontInput(getRaw(CUSTOM_FONT_SANS_KEY) ?? '')
+  }
+
+  function readCustomFontMono() {
+    return sanitizeFontInput(getRaw(CUSTOM_FONT_MONO_KEY) ?? '')
   }
 
   function readWeightMap() {
@@ -254,7 +407,7 @@ export function createPrefStore(getStorage) {
   }
 
   function readEffortShake() {
-    return getRaw(EFFORT_SHAKE_KEY) !== 'off'
+    return getRaw(EFFORT_SHAKE_KEY) === 'on'
   }
 
   function readEffortShowOff() {
@@ -266,12 +419,18 @@ export function createPrefStore(getStorage) {
   }
 
   function computeSnapshot() {
+    const cardStyle = readCardStyle()
     return Object.freeze({
       enabled: readEnabled(),
       glow: readGlow(),
-      cardGlass: readCardGlass(),
+      cardGlass: cardStyle !== 'off',
+      cardStyle,
       lightRender: readLightRender(),
       headerBand: readHeaderBand(),
+      nativeComposer: readNativeComposer(),
+      fontPreset: readFontPreset(),
+      customFontSans: readCustomFontSans(),
+      customFontMono: readCustomFontMono(),
       weightMap: readWeightMap(),
       smoothCaret: readSmoothCaret(),
       statsMode: readStatsMode(),
@@ -328,9 +487,15 @@ export function createPrefStore(getStorage) {
     emitIfChanged('glow')
   }
 
+  function saveCardStyle(style) {
+    const next = normalizeCardStyle(style)
+    setRaw(CARD_STYLE_KEY, next)
+    setRaw(CARD_GLASS_KEY, next !== 'off' ? 'on' : 'off')
+    emitIfChanged('cardStyle')
+  }
+
   function saveCardGlass(on) {
-    setRaw(CARD_GLASS_KEY, on ? 'on' : 'off')
-    emitIfChanged('cardGlass')
+    saveCardStyle(on ? 'vellum' : 'off')
   }
 
   function saveLightRender(on) {
@@ -341,6 +506,26 @@ export function createPrefStore(getStorage) {
   function saveHeaderBand(on) {
     setRaw(BAND_OFF_KEY, on ? 'on' : 'off')
     emitIfChanged('headerBand')
+  }
+
+  function saveNativeComposer(on) {
+    setRaw(NATIVE_COMPOSER_KEY, on ? 'on' : 'off')
+    emitIfChanged('nativeComposer')
+  }
+
+  function saveFontPreset(preset) {
+    setRaw(FONT_PRESET_KEY, normalizeFontPreset(preset))
+    emitIfChanged('fontPreset')
+  }
+
+  function saveCustomFontSans(value) {
+    setRaw(CUSTOM_FONT_SANS_KEY, sanitizeFontInput(value))
+    emitIfChanged('customFontSans')
+  }
+
+  function saveCustomFontMono(value) {
+    setRaw(CUSTOM_FONT_MONO_KEY, sanitizeFontInput(value))
+    emitIfChanged('customFontMono')
   }
 
   function saveWeightMap(on) {
@@ -401,9 +586,14 @@ export function createPrefStore(getStorage) {
   function resetDefaults() {
     setRaw(ENABLED_KEY, 'on')
     setRaw(GLOW_KEY, DEFAULT_PREFS.glow)
+    setRaw(CARD_STYLE_KEY, DEFAULT_PREFS.cardStyle)
     setRaw(CARD_GLASS_KEY, DEFAULT_PREFS.cardGlass ? 'on' : 'off')
     setRaw(LIGHT_RENDER_KEY, DEFAULT_PREFS.lightRender ? 'on' : 'off')
     setRaw(BAND_OFF_KEY, DEFAULT_PREFS.headerBand ? 'on' : 'off')
+    setRaw(NATIVE_COMPOSER_KEY, DEFAULT_PREFS.nativeComposer ? 'on' : 'off')
+    setRaw(FONT_PRESET_KEY, DEFAULT_PREFS.fontPreset)
+    setRaw(CUSTOM_FONT_SANS_KEY, DEFAULT_PREFS.customFontSans)
+    setRaw(CUSTOM_FONT_MONO_KEY, DEFAULT_PREFS.customFontMono)
     setRaw(WEIGHT_MAP_KEY, DEFAULT_PREFS.weightMap ? 'on' : 'off')
     setRaw(SMOOTH_CARET_KEY, DEFAULT_PREFS.smoothCaret ? 'on' : 'off')
     setRaw(STATS_MODE_KEY, DEFAULT_PREFS.statsMode)
@@ -450,10 +640,20 @@ export function createPrefStore(getStorage) {
     saveGlow,
     readCardGlass,
     saveCardGlass,
+    readCardStyle,
+    saveCardStyle,
     readLightRender,
     saveLightRender,
     readHeaderBand,
     saveHeaderBand,
+    readNativeComposer,
+    saveNativeComposer,
+    readFontPreset,
+    saveFontPreset,
+    readCustomFontSans,
+    saveCustomFontSans,
+    readCustomFontMono,
+    saveCustomFontMono,
     readWeightMap,
     saveWeightMap,
     readSmoothCaret,

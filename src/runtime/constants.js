@@ -11,9 +11,16 @@ export const SURFACE_ATTR = 'data-is-surface'
 export const BAND_ATTR = 'data-is-band'
 export const BAND_OFF_ATTR = 'data-is-band-off'
 export const LIGHT_RENDER_ATTR = 'data-is-light-render'
+export const ES_FX_ATTR = 'data-is-es-fx'
+export const NATIVE_COMPOSER_ATTR = 'data-is-composer-native'
+export const FONT_PRESET_ATTR = 'data-is-font'
+export const CUSTOM_FONT_SANS_ATTR = 'data-is-custom-sans'
+export const CUSTOM_FONT_MONO_ATTR = 'data-is-custom-mono'
 export const VIEWS_MORE_EMPTY_ATTR = 'data-is-views-more-empty'
 export const SMOOTH_CARET_ATTR = 'data-is-smooth-caret'
 export const CARET_ACTIVE_ATTR = 'data-is-caret-active'
+export const SIDEBAR_UNPINNED_KEY = 'dsh-illuminating-skin:unpinned-panels'
+export const SIDEBAR_FIXED_PANEL_ID = 'plugins'
 
 export const RETIRED_STORAGE_KEYS = [
   'dsh-illuminating-skin:sidebar-hidden',

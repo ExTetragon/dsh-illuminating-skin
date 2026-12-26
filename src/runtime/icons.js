@@ -32,3 +32,10 @@ export function spriteIconHtml(key, options = {}) {
     '<use href="#' + symbolId + '"></use></svg>'
   )
 }
+
+// React flavour of spriteIconHtml; `h` is React.createElement (or a compatible factory).
+export function spriteIconEl(h, key, size = 16, className) {
+  const symbolId = Object.prototype.hasOwnProperty.call(DSW_ICONS, key) ? DSW_ICONS[key] : null
+  if (symbolId === null) throw new Error('Unknown DSW icon key: ' + key)
+  return h('svg', { className, width: size, height: size, viewBox: '0 0 16 16', 'aria-hidden': true }, h('use', { href: '#' + symbolId }))
+}

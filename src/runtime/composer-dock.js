@@ -8,7 +8,7 @@
 // - Prefers live uiSession projections on the main conversation dock with
 //   transparent DOM regex fallback and user-selectable statsMode (concise/icons/full).
 import { DISABLED_ATTR } from './constants.js'
-import { STATS_MODE_KEY, prefs } from './prefs.js'
+import { NATIVE_COMPOSER_KEY, STATS_MODE_KEY, prefs } from './prefs.js'
 
 export const DOCK_HYSTERESIS_PX = 14
 
@@ -462,12 +462,13 @@ export function mountComposerDock(bus, sessionBridge) {
       const std = trailing !== null ? trailing.querySelector(':scope > [class*="_standardControls"]') : null
       const model = std !== null ? std.querySelector('[data-slot="conversation.input.model"]') : null
       if (tools !== null) nextResize.add(tools)
+      if (trailing !== null) nextResize.add(trailing)
       if (model !== null) {
         nextResize.add(model)
         nextSources.add(model)
         for (const c of model.children) nextResize.add(c)
       }
-      snapshots.push({ card, row, dock, recording: false, tools, std, model })
+      snapshots.push({ card, row, dock, recording: false, tools, trailing, std, model })
     }
 
     // Phase 2: Pure READ phase (all getBoundingClientRect calls batched before any layout write).
@@ -508,16 +509,32 @@ export function mountComposerDock(bus, sessionBridge) {
           if (child !== snap.model) rightExtrasW += measureBounds(child).width
         }
       }
-      snap.rightExtrasW = rightExtrasW
+      let trailingInFlowW = 0
+      if (snap.trailing !== null) {
+        let trailingGap = 0
+        try { trailingGap = parseFloat(getComputedStyle(snap.trailing).columnGap) || 0 } catch (e) { /* ignore */ }
+        for (const child of snap.trailing.children) {
+          if (child === snap.std) continue
+          let pos = ''
+          try { pos = getComputedStyle(child).position } catch (e) { /* ignore */ }
+          if (pos === 'absolute' || pos === 'fixed') continue
+          const w = measureBounds(child).width
+          if (w > 0) trailingInFlowW += w + trailingGap
+        }
+      }
+      snap.rightExtrasW = rightExtrasW + trailingInFlowW
+      snap.trailingInFlowW = trailingInFlowW
     }
 
     // Phase 3: Pure COMPUTE + DIFF-WRITE phase (zero layout reads after any write!).
+    const nativeComposer = prefs.readNativeComposer()
+    const basePadR = nativeComposer ? '10px' : '4px'
     let needFollowUp = false
     for (const snap of snapshots) {
       if (snap.recording) {
         if (snap.card.hasAttribute(STACK_ATTR)) snap.card.removeAttribute(STACK_ATTR)
         setProp(snap.card, '--is-comp-dock-reserve', '0px')
-        setProp(snap.card, '--is-comp-row-pad-r', '4px')
+        setProp(snap.card, '--is-comp-row-pad-r', basePadR)
         if (snap.row.hasAttribute(MODEL_COMPACT_ATTR)) snap.row.removeAttribute(MODEL_COMPACT_ATTR)
         if (snap.dock.hasAttribute(COMPACT_ATTR)) snap.dock.removeAttribute(COMPACT_ATTR)
         continue
@@ -551,7 +568,7 @@ export function mountComposerDock(bus, sessionBridge) {
 
       const hasModel = modelRect !== null && modelRect.width > 0
       const modelBudgetW = hasModel ? Math.max(modelRect.width, cardState.fullModelW) : 0
-      const rowAvailable = Math.max(0, rowRect.width - 8)
+      const rowAvailable = Math.max(0, rowRect.width - (nativeComposer ? 18 : 12))
       const hostCompacted = hasModel && hostModelCompact
 
       const { shouldCompact, needModelCompact, dockW } = decideDockLayout({
@@ -589,7 +606,7 @@ export function mountComposerDock(bus, sessionBridge) {
         } else if (wasModelCompact) {
           row.removeAttribute(MODEL_COMPACT_ATTR)
         }
-        setProp(card, '--is-comp-row-pad-r', '4px')
+        setProp(card, '--is-comp-row-pad-r', basePadR)
         setProp(card, '--is-comp-dock-reserve', dockW > 0 ? (Math.ceil(dockW) + 8) + 'px' : '0px')
 
         // Compute dockRight from already-read geometry (zero post-write reflow).
@@ -610,8 +627,13 @@ export function mountComposerDock(bus, sessionBridge) {
       } else {
         if (wasModelCompact) row.removeAttribute(MODEL_COMPACT_ATTR)
         setProp(card, '--is-comp-dock-reserve', '0px')
-        setProp(card, '--is-comp-row-pad-r', dockW > 0 ? (Math.ceil(dockW) + 12) + 'px' : '4px')
-        setProp(dock, '--is-comp-dock-right', '4px')
+        if (nativeComposer) {
+          setProp(card, '--is-comp-row-pad-r', basePadR)
+          setProp(dock, '--is-comp-dock-right', Math.round(10 + snap.trailingInFlowW + 4) + 'px')
+        } else {
+          setProp(card, '--is-comp-row-pad-r', dockW > 0 ? (Math.ceil(dockW) + 12) + 'px' : '4px')
+          setProp(dock, '--is-comp-dock-right', '4px')
+        }
         if (dockFlipped && dockState.compactW === 0) needFollowUp = true
       }
     }
@@ -662,7 +684,14 @@ export function mountComposerDock(bus, sessionBridge) {
     : () => {}
   const unsubPrefs = prefs.subscribe((_, key) => {
     if (disposed) return
-    if (key === 'statsMode' || key === 'reset' || key === 'storage' || key === STATS_MODE_KEY) {
+    if (
+      key === 'statsMode' ||
+      key === 'nativeComposer' ||
+      key === 'reset' ||
+      key === 'storage' ||
+      key === STATS_MODE_KEY ||
+      key === NATIVE_COMPOSER_KEY
+    ) {
       for (const dock of touchedDocks) {
         const st = dockStates.get(dock)
         if (st !== undefined) st.expandedMeasured = false

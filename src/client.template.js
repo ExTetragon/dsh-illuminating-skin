@@ -73,6 +73,8 @@ window.__ModuleLoader__.load({
         }
 
         ctx.effect(() => mountModeDetector(bus), 'illuminating-skin: mode detector')
+        ctx.effect(() => mountWindowTitle(ctx, bus), 'illuminating-skin: window title')
+        ctx.effect(() => mountSidebarPins(ctx, bus), 'illuminating-skin: sidebar pins')
         ctx.effect(() => mountViewsMore(ctx, bus), 'illuminating-skin: views more')
         ctx.effect(() => mountBrandMenu(bus), 'illuminating-skin: brand menu')
         ctx.effect(() => mountHeaderBand(bus), 'illuminating-skin: header band')

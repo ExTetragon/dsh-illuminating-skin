@@ -50,7 +50,7 @@ export function mountBrandMenu(bus) {
       id: 'inbox',
       labelKey: 'botInbox',
       // Bespoke inbox tray fallback (DS-Bot live SVG is cloned once mounted; ui-primitives only has envelope glyphs)
-      fallbackSvg: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5L5.2 4.8A1.5 1.5 0 0 1 6.65 3.7h6.7a1.5 1.5 0 0 1 1.45 1.1l1.7 6.7"/><path d="M3.5 11.5h3.6l1.1 2h3.6l1.1-2h3.6v3.3a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5v-3.3z"/></svg>',
+      fallbackSvg: '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.875" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.5L5.2 4.8A1.5 1.5 0 0 1 6.65 3.7h6.7a1.5 1.5 0 0 1 1.45 1.1l1.7 6.7"/><path d="M3.5 11.5h3.6l1.1 2h3.6l1.1-2h3.6v3.3a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5v-3.3z"/></svg>',
     },
     {
       id: 'new',
@@ -656,8 +656,17 @@ export function mountBrandMenu(bus) {
     hideBandTip()
   }
 
+  function labelBotReturn() {
+    const back = document.querySelector('button.bt-return')
+    if (back === null) return
+    const name = back.querySelector('.bt-return-name')
+    const label = (name !== null && name.textContent ? name.textContent.trim() : '') || t('toBotSurface')
+    if (back.title !== label) back.title = label
+  }
+
   function sync() {
     if (disposed) return
+    labelBotReturn()
     const mode = document.body.getAttribute('data-is-mode')
     const yielded =
       mode === 'yielded' ||

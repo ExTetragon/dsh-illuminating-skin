@@ -2,10 +2,10 @@
 // and safe non-blocking "openSettings" helper for the .is-glow quick menu.
 // Uses optional host React + @deepseek-ai/dsh-client-ui-primitives (zero hard
 // runtime dependency: offline probes & non-React tests skip cleanly).
-import { DSW_ICONS } from './icons.js'
+import { DSW_ICONS, spriteIconEl } from './icons.js'
 import { t } from './i18n.js'
 import { detectMode, detectYieldReason } from './mode-detector.js'
-import { EFFORT_MEMORY_MODES, EFFORT_MOTIONS, EFFORT_THEMES, EFFORT_TICK_MODES, GLOW_PRESETS, STATS_MODES, glowToHex, hexToGlow, prefs } from './prefs.js'
+import { CARD_STYLES, EFFORT_MEMORY_MODES, EFFORT_MOTIONS, EFFORT_THEMES, EFFORT_TICK_MODES, FONT_PRESETS, GLOW_PRESETS, STATS_MODES, glowToHex, hexToGlow, prefs, sanitizeFontInput } from './prefs.js'
 import { createUsageSettingsGroup } from './settings-usage.js'
 import { detectSurface } from './surface.js'
 
@@ -139,11 +139,7 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
     if (UIPrimitives && typeof UIPrimitives.IconSparkleRegular === 'function') {
       return h(UIPrimitives.IconSparkleRegular, { size: 16 })
     }
-    return h(
-      'svg',
-      { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': true },
-      h('use', { href: '#' + DSW_ICONS.sparkle }),
-    )
+    return spriteIconEl(h, 'sparkle', 16)
   }
 
   function readThemePreference() {
@@ -170,6 +166,16 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
     const [themePref, setThemePref] = React.useState(readThemePreference)
     const [langTick, setLangTick] = React.useState(0)
     const [confirmReset, setConfirmReset] = React.useState(false)
+    const [fontSansDraft, setFontSansDraft] = React.useState(snap.customFontSans)
+    const [fontMonoDraft, setFontMonoDraft] = React.useState(snap.customFontMono)
+
+    React.useEffect(() => {
+      setFontSansDraft((cur) => (sanitizeFontInput(cur) === snap.customFontSans ? cur : snap.customFontSans))
+    }, [snap.customFontSans])
+
+    React.useEffect(() => {
+      setFontMonoDraft((cur) => (sanitizeFontInput(cur) === snap.customFontMono ? cur : snap.customFontMono))
+    }, [snap.customFontMono])
 
     React.useEffect(() => {
       if (modelPickerCtrl) modelPickerCtrl.probeNow()
@@ -395,7 +401,7 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
               ),
             ),
           ),
-          // Tinted cards row
+          // Tinted cards style selector row (Off / Vellum / Mist / Edge)
           h(
             'div',
             { className: 'is-settings__row' },
@@ -403,9 +409,40 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
               'div',
               { className: 'is-settings__rowText' },
               h('div', { className: 'is-settings__rowTitle' }, t('cardGlass', lang)),
-              h('div', { className: 'is-settings__rowDesc' }, t('cardGlassDesc', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('cardStyleDesc.' + snap.cardStyle, lang)),
+              snap.cardStyle === 'mist' && snap.lightRender
+                ? h('div', { className: 'is-settings__rowNote' }, t('cardStyleMistFallback', lang))
+                : null,
             ),
-            renderSwitch(snap.cardGlass, t('cardGlassAria', lang), () => store.saveCardGlass(!snap.cardGlass), false),
+            h(
+              'div',
+              { className: 'is-settings__seg', role: 'group', 'aria-label': t('cardGlassAria', lang) },
+              CARD_STYLES.map((style) =>
+                h(
+                  'button',
+                  {
+                    key: style,
+                    type: 'button',
+                    className: 'is-settings__segBtn',
+                    'aria-pressed': snap.cardStyle === style ? 'true' : 'false',
+                    onClick: () => store.saveCardStyle(style),
+                  },
+                  t('cardStyle.' + style, lang),
+                ),
+              ),
+            ),
+          ),
+          // Smooth composer caret row
+          h(
+            'div',
+            { className: 'is-settings__row' },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('smoothCaret', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('smoothCaretDesc', lang)),
+            ),
+            renderSwitch(snap.smoothCaret, t('smoothCaret', lang), () => store.saveSmoothCaret(!snap.smoothCaret), false),
           ),
           // Global lightweight rendering row
           h(
@@ -421,7 +458,7 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
           ),
         ),
       ),
-      // Group 2: Layout & Typography
+      // Group 2: Layout
       h(
         'div',
         { className: 'is-settings__group' },
@@ -454,31 +491,29 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
             h(
               'div',
               { className: 'is-settings__rowText' },
-              h('div', { className: 'is-settings__rowTitle' }, t('weightMap', lang)),
-              h('div', { className: 'is-settings__rowDesc' }, t('weightMapDesc', lang)),
+              h('div', { className: 'is-settings__rowTitle' }, t('nativeComposer', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('nativeComposerDesc', lang)),
             ),
-            renderSwitch(snap.weightMap, t('weightMap', lang), () => store.saveWeightMap(!snap.weightMap), false),
-          ),
-        ),
-      ),
-      // Group 3: Composer & Stats
-      h(
-        'div',
-        { className: 'is-settings__group' },
-        h('div', { className: 'is-settings__groupHead' }, t('groupComposer', lang)),
-        h(
-          'div',
-          { className: 'is-settings__card' },
-          h(
-            'div',
-            { className: 'is-settings__row' },
             h(
               'div',
-              { className: 'is-settings__rowText' },
-              h('div', { className: 'is-settings__rowTitle' }, t('smoothCaret', lang)),
-              h('div', { className: 'is-settings__rowDesc' }, t('smoothCaretDesc', lang)),
+              { className: 'is-settings__seg', role: 'group', 'aria-label': t('nativeComposer', lang) },
+              [
+                { id: 'native', value: true },
+                { id: 'claude', value: false },
+              ].map((opt) =>
+                h(
+                  'button',
+                  {
+                    key: opt.id,
+                    type: 'button',
+                    className: 'is-settings__segBtn',
+                    'aria-pressed': snap.nativeComposer === opt.value ? 'true' : 'false',
+                    onClick: () => store.saveNativeComposer(opt.value),
+                  },
+                  t('composerStyle.' + opt.id, lang),
+                ),
+              ),
             ),
-            renderSwitch(snap.smoothCaret, t('smoothCaret', lang), () => store.saveSmoothCaret(!snap.smoothCaret), false),
           ),
           h(
             'div',
@@ -507,9 +542,98 @@ export function createSettingsComponents({ React, UIPrimitives, ctx, prefStore, 
               ),
             ),
           ),
+          h(
+            'div',
+            { className: 'is-settings__row' },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('fontPreset', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('fontPresetDesc.' + snap.fontPreset, lang)),
+            ),
+            h(
+              'div',
+              { className: 'is-settings__seg', role: 'group', 'aria-label': t('fontPresetAria', lang) },
+              FONT_PRESETS.map((preset) =>
+                h(
+                  'button',
+                  {
+                    key: preset,
+                    type: 'button',
+                    className: 'is-settings__segBtn',
+                    'aria-pressed': snap.fontPreset === preset ? 'true' : 'false',
+                    onClick: () => store.saveFontPreset(preset),
+                  },
+                  t('fontPreset.' + preset, lang),
+                ),
+              ),
+            ),
+          ),
+          snap.fontPreset === 'custom'
+            ? h(
+                'div',
+                { className: 'is-settings__fontDrawer' },
+                h(
+                  'div',
+                  { className: 'is-settings__provField' },
+                  h('span', { className: 'is-settings__provLabel' }, t('customFontSansLabel', lang)),
+                  h('input', {
+                    type: 'text',
+                    className: 'is-settings__input is-settings__input--wide',
+                    value: fontSansDraft,
+                    placeholder: t('customFontSansPlaceholder', lang),
+                    'aria-label': t('customFontSansLabel', lang),
+                    onChange: (event) => {
+                      const raw = event.target.value
+                      setFontSansDraft(raw)
+                      store.saveCustomFontSans(raw)
+                    },
+                    onBlur: () => setFontSansDraft(sanitizeFontInput(fontSansDraft)),
+                  }),
+                ),
+                h(
+                  'div',
+                  { className: 'is-settings__provField' },
+                  h('span', { className: 'is-settings__provLabel' }, t('customFontMonoLabel', lang)),
+                  h('input', {
+                    type: 'text',
+                    className: 'is-settings__input is-settings__input--wide',
+                    value: fontMonoDraft,
+                    placeholder: t('customFontMonoPlaceholder', lang),
+                    'aria-label': t('customFontMonoLabel', lang),
+                    onChange: (event) => {
+                      const raw = event.target.value
+                      setFontMonoDraft(raw)
+                      store.saveCustomFontMono(raw)
+                    },
+                    onBlur: () => setFontMonoDraft(sanitizeFontInput(fontMonoDraft)),
+                  }),
+                ),
+                h('div', { className: 'is-settings__fontHint' }, t('customFontHint', lang)),
+              )
+            : null,
+          h(
+            'div',
+            { className: 'is-settings__row', 'data-muted': snap.fontPreset !== 'google-sans' ? 'true' : undefined },
+            h(
+              'div',
+              { className: 'is-settings__rowText' },
+              h('div', { className: 'is-settings__rowTitle' }, t('weightMap', lang)),
+              h('div', { className: 'is-settings__rowDesc' }, t('weightMapDesc', lang)),
+              snap.fontPreset !== 'google-sans'
+                ? h('div', { className: 'is-settings__rowNote' }, t('weightMapGoogleSansOnly', lang))
+                : null,
+            ),
+            renderSwitch(
+              snap.weightMap,
+              t('weightMap', lang),
+              () => store.saveWeightMap(!snap.weightMap),
+              snap.fontPreset !== 'google-sans',
+            ),
+          ),
         ),
       ),
-      // Group 4: Model Picker & Reasoning Effort Slider (Standalone)
+      // Group 3: Model Picker & Reasoning Effort Slider (Standalone)
       h(
         'div',
         { className: 'is-settings__group' },
